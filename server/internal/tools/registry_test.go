@@ -214,6 +214,32 @@ func TestCallRobotTools(t *testing.T) {
 	}
 }
 
+func TestSayThatReachesNobodyExplainsItself(t *testing.T) {
+	r, _, _ := setup(t, map[string]string{"mbot-1": "Scout"})
+	ctx := context.Background()
+	// No agent of another team is running: the runtime reaches nobody.
+	env := &Env{TeamID: "rot", Agents: []string{"Blau"}, Say: func(string, string) []string { return nil }}
+	for to, want := range map[string]string{"alle": "kein Agent eines anderen Teams", "Blau": "Blau hat die Nachricht nicht bekommen"} {
+		got := schemaOf(t, r.Call(ctx, env, "say", `{"to":"`+to+`","text":"Hallo"}`))
+		msg, _ := got["error"].(string)
+		if got["ok"] != false || !strings.Contains(msg, want) || !strings.Contains(msg, "show_text") || !strings.Contains(msg, "tell_team") {
+			t.Errorf("say to %s = %v, want an error that says why and what to use instead", to, got)
+		}
+		if list, ok := got["delivered"].([]any); !ok || len(list) != 0 {
+			t.Errorf("say to %s: delivered = %#v, want an empty list", to, got["delivered"])
+		}
+	}
+	env.Say = func(string, string) []string { return []string{"Blau"} }
+	r2, _, _ := setup(t, map[string]string{"mbot-1": "Scout"})
+	got := schemaOf(t, r2.Call(ctx, env, "say", `{"to":"alle","text":"Hallo"}`))
+	if _, failed := got["error"]; failed || got["ok"] != true || fmt.Sprint(got["delivered"]) != "[Blau]" {
+		t.Errorf("delivered say = %v", got)
+	}
+	if d := r.Definitions(env); !strings.Contains(fmt.Sprint(d), "keine Sprachausgabe") {
+		t.Error("the description of say must tell it apart from show_text and tell_team")
+	}
+}
+
 func TestStopOnColor(t *testing.T) {
 	r, bus, _ := setup(t, map[string]string{"mbot-1": "Scout"})
 	env := &Env{TeamID: "rot"}

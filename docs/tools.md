@@ -110,7 +110,11 @@ takes a color only, no pattern.
   widths read the same as when driving straight. In the trip log an arc is its chord (half turn, straight drive, half
   turn), so `retrace_path` drives back on a straight line.
 - **`say` is a bundle:** text on the speaker's display, light, sound, optional gesture, and the
-  message lands in the recipient's inbox. `to` is an agent name or `"all"`.
+  message lands in the recipient's inbox. `to` is an agent name or `"all"`. It reaches only the
+  running agents of other teams. When nobody got it, the result is `ok: false` with an empty
+  `delivered` and an error that says why and names `show_text` (the robot's display) and
+  `tell_team` (the own team) as what to use instead; the description says the same, because a
+  model easily takes `say` for speech.
 - **`finish` delivers the report** that the team later compares with the log.
 - **Several robots at once:** the tool calls of one model answer that act on different robots
   run at the same time, so the agent moves several robots by calling a motion tool for each in
