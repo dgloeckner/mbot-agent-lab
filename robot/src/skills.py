@@ -92,21 +92,20 @@ class Confirm:
 
 
 def _color_arg(args, key):
-    """A floor color argument: a color name or "any" (anything but white)."""
+    """A stop color: a color name, "not_white" or "change" (see Motion.color_hit)."""
     color = args.get(key)
-    if color is not None and color != "any" and color not in SN_FROM_NAME:
+    if color not in (None, "not_white", "change") and color not in SN_FROM_NAME:
         raise ValueError("unknown color: %s" % color)
     return color
 
 
-def _sees_color(floor, color):
-    """Does one of the probes see the color?"""
-    if color == "any":
-        for c in floor:
-            if c not in "w?":
-                return True
-        return False
-    return SN_FROM_NAME[color] in floor
+def _others(floor, known):
+    """How many probes see a color that is not in known? Unclear never counts."""
+    n = 0
+    for c in floor:
+        if c != "?" and c not in known:
+            n += 1
+    return n
 
 
 class Trace:
@@ -162,14 +161,32 @@ class Motion:
     deg = 0
     stop_color = None
     armed = False
+    base = ""
 
     def color_hit(self, s):
-        """Has the stop color appeared? A color under the robot at the start
-        counts only once the probes have left it, so a robot standing in the
-        red start field can drive back to red."""
-        if self.stop_color is None:
+        """Has the stop color appeared?
+
+        A color name or "not_white" (anything but white): one probe seeing
+        it is enough. A color under the robot at the start counts only once
+        the probes have left it, so a robot standing in the red start field
+        can drive back to red.
+
+        "change": two probes see a color none of the probes saw at the
+        start. Comparing with all of them keeps a start on the edge between
+        two colors from ending the motion at once; base is the first pattern
+        with a color in it, in case the start pattern is unclear. Two probes,
+        because a single one half on a tape edge can read any color for as
+        long as the robot runs along that edge (line following).
+        """
+        c = self.stop_color
+        if c is None:
             return False
-        if _sees_color(s["floor"], self.stop_color):
+        f = s["floor"]
+        if c == "change":
+            if not self.base.strip("?"):
+                self.base = f
+            return _others(f, self.base) > 1
+        if _others(f, "w") if c == "not_white" else SN_FROM_NAME[c] in f:
             return self.armed
         self.armed = True
         return False

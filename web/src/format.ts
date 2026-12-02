@@ -82,12 +82,14 @@ function compactArgs(args: unknown): string {
 function compactResult(result: unknown): string {
   if (!result || typeof result !== 'object') return ''
   const r = result as Record<string, any>
+  // A motion that was to end at a floor color and ended otherwise (`stop_color_reached: false`).
+  const missed = r.stop_color_reached === false ? ', Stoppfarbe nicht erreicht' : ''
   if (r.ok === false) {
     const by = BLOCKED_BY[String(r.blocked_by)]
-    return r.error ?? (r.reason ? reasonName(String(r.reason)) + (by ? ` (${by})` : '') : 'fehlgeschlagen')
+    return r.error ?? (r.reason ? reasonName(String(r.reason)) + (by ? ` (${by})` : '') + missed : 'fehlgeschlagen')
   }
   const parts: string[] = []
-  if (r.reason) parts.push(reasonName(String(r.reason)))
+  if (r.reason) parts.push(reasonName(String(r.reason)) + missed)
   if (typeof r.driven_cm === 'number') parts.push(`${Math.round(r.driven_cm)} cm gefahren`)
   if (typeof r.turned_deg === 'number') parts.push(`${r.turned_deg}° gedreht`)
   if (typeof r.distance_cm === 'number') parts.push(`Abstand ${r.distance_cm} cm`)

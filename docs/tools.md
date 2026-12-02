@@ -20,10 +20,10 @@ takes a color only, no pattern.
 | --- | --- | --- | --- | --- | --- |
 | Move | `drive` | `cm`, `speed?` | `driven_cm`, `reason` (`done`, `obstacle`, `blocked`), `floor`, `min_distance_cm` | yes | `done` |
 | Move | `turn` | `degrees`, positive is right | `turned_deg`, `reason` (`done`, `blocked`), `distance_cm`, `floor` | yes | `done` |
-| Move | `drive_arc` | `radius_cm`, `degrees` (positive is right), `stop_on_color?`, `speed?` | `turned_deg`, `driven_cm`, `reason` (`done`, `color`, `obstacle`, `blocked`), `distance_cm`, `color`, `floor`, `min_distance_cm` | yes | `done`, `color` |
-| Move | `drive_until` | `max_cm`, `stop_below_cm?`, `stop_on_color?` | `driven_cm`, `reason` (`wall`, `color`, `obstacle`, `max_cm`, `blocked`), `distance_cm`, `color`, `floor`, `min_distance_cm` | yes | `wall`, `color`, `obstacle`, `max_cm` |
+| Move | `drive_arc` | `radius_cm`, `degrees` (positive is right), `stop_on_color?`, `speed?` | `turned_deg`, `driven_cm`, `reason` (`done`, `color`, `obstacle`, `blocked`), `distance_cm`, `color`, `floor`, `min_distance_cm`, `stop_color_reached?` | yes | `done`, `color` |
+| Move | `drive_until` | `max_cm`, `stop_below_cm?`, `stop_on_color?` | `driven_cm`, `reason` (`wall`, `color`, `obstacle`, `max_cm`, `blocked`), `distance_cm`, `color`, `floor`, `min_distance_cm`, `stop_color_reached?` | yes | `wall`, `color`, `obstacle`, `max_cm` |
 | Move | `turn_until_clear` | `direction`, `min_cm?`, `min_deg?`, `max_deg?` | `turned_deg`, `reason` (`clear`, `max_deg`), `distance_cm`, `floor` | yes | `clear`, `max_deg` |
-| Move | `follow_line_until` | `max_cm`, `stop_on_color?`, `stop_at_crossing?` | `driven_cm`, `reason` (`color`, `crossing`, `line_lost`, `max_cm`, `obstacle`, `blocked`), `color`, `floor` | yes | `color`, `crossing`, `max_cm` |
+| Move | `follow_line_until` | `max_cm`, `stop_on_color?`, `stop_at_crossing?` | `driven_cm`, `reason` (`color`, `crossing`, `line_lost`, `max_cm`, `obstacle`, `blocked`), `color`, `floor`, `stop_color_reached?` | yes | `color`, `crossing`, `max_cm` |
 | Move | `retrace_path` | none | `segments`, `driven_cm`, `reason` (`done`, `empty`, `obstacle`, `blocked`, `stopped`, `timeout`), `distance_cm` | yes | `done`, `empty` |
 | Move | `stop` | none | `ok` | no | `done` |
 | Sense | `read_sensors` | none | `distance_cm`, `floor` (current pattern), `color`, `line`, `yaw`, `battery`, `tilted` | yes | `done` |
@@ -87,6 +87,18 @@ takes a color only, no pattern.
   The other motion tools refer to it. It is never a normal end: a team tool goes on only if an
   `if` on the reason handles it ("Grund ist steckt fest"). The team page words the cause with the
   reason ("steckt fest (Motoren brauchen zu viel Kraft)"). Details in `docs/protocol.md`, "Rules".
+- **`stop_on_color` has three kinds of values**, explained to the model at the parameter itself:
+  a color name; `not_white` (anything but white: the next colored or black stripe, also from a
+  colored start field across white); `change` (the first change of the floor color from wherever
+  the robot starts, the value for "drive until the color changes"). How the robot decides is in
+  `docs/protocol.md`, "Rules". The server still accepts `any`, the former name of `not_white`,
+  from the model, by hand and in stored team tools, and sends `not_white` to the robot; the
+  block editor shows such a block as "nicht weiß".
+- **A missed stop color is said out loud:** when `stop_on_color` was given and the motion ended
+  for another reason (`max_cm`, `wall`, `obstacle`, `blocked`, …), the tool result carries
+  `stop_color_reached: false`, added by the server. The descriptions tell the agent that the
+  goal is not reached then, and the team page shows "Stoppfarbe nicht erreicht". A result with
+  an `error` (robot offline, bad argument) does not carry it.
 - **`retrace_path` turns around:** it drives the way back forward, also a stretch the team drove
   backwards, so the obstacle reflex stays on, and ends at the start facing the way it came. The way counts from the start of the
   run: the server clears the trip log of the team's robots when a run starts. After an abort the
@@ -166,7 +178,7 @@ the editor (`docs/programs.md`, "Blocks"); a test fails for a by-hand tool witho
 | `drive` | Fahren | fahre %1 cm | `cm` (20) |
 | `turn` | Fahren | drehe %1 Grad nach %2 | `degrees` (90), rechts/links sets the sign |
 | `drive_arc` | Fahren | fahre eine Kurve nach %1 ↵ mit Radius %2 cm, %3 Grad weit | rechts/links, `radius_cm` (30), `degrees` (90) |
-| `drive_until` | Fahren | fahre geradeaus, höchstens %1 cm, ↵ bis eine Wand näher als %2 cm ist ↵ oder der Boden %3 ist | `max_cm` (100), `stop_below_cm` (15), `stop_on_color` (egal) |
+| `drive_until` | Fahren | fahre geradeaus, höchstens %1 cm, ↵ bis eine Wand näher als %2 cm ist ↵ oder der Boden %3 ist | `max_cm` (100), `stop_below_cm` (15), `stop_on_color` (egal; besides the colors "nicht weiß" for `not_white` and "anders als am Start" for `change`) |
 | `turn_until_clear` | Fahren | drehe nach %1, bis vorne %2 cm frei sind | `direction` (rechts), `min_cm` (40) |
 | `follow_line_until` | Fahren | folge der Linie bis %1, ↵ höchstens %2 cm | `stop_on_color` (zur Kreuzung), `max_cm` (100) |
 | `retrace_path` | Fahren | fahre den Weg zurück zum Anfang | — |

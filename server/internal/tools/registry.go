@@ -257,7 +257,7 @@ func (r *Registry) CheckArgs(name string, args map[string]any) error {
 			return fmt.Errorf("Das Argument %q kennt %s nicht.", key, name)
 		}
 	}
-	return checkArgs(props, args, true)
+	return checkArgs(props, withAliases(args), true)
 }
 
 // Ends returns the stop reasons that count as a normal end of a tool.
@@ -343,6 +343,7 @@ func (r *Registry) call(ctx context.Context, env *Env, name, rawArgs string) any
 			return fail("Die Argumente sind kein gültiges JSON-Objekt.")
 		}
 	}
+	args = withAliases(args)
 	for _, req := range t.required {
 		if _, ok := args[req]; !ok {
 			return fail("Es fehlt das Argument %q.", req)
@@ -543,6 +544,19 @@ func (r *Registry) allowSay(team string) bool {
 	return true
 }
 
+// colorMotion sends a motion skill that takes stop_on_color to the first
+// robot. A motion that was to end at a color and ended otherwise says so in
+// stop_color_reached, so nobody has to read it out of reason and floor. A
+// result with an error (robot offline, bad argument) already says what went wrong.
+func (c *call) colorMotion(ctx context.Context, name string, args map[string]any) map[string]any {
+	out := c.command(ctx, c.robots[0], name, args, motionTimeout)
+	_, asked := args["stop_on_color"]
+	if _, failed := out["error"]; asked && !failed && out["reason"] != "color" {
+		out["stop_color_reached"] = false
+	}
+	return out
+}
+
 // pick copies the given arguments, if present, into a command's args.
 func (c *call) pick(keys ...string) map[string]any {
 	out := map[string]any{}
@@ -557,7 +571,28 @@ func (c *call) pick(keys ...string) map[string]any {
 // motionTimeout is the robot's limit per motion command plus two seconds.
 const motionTimeout = 22 * time.Second
 
-var floorColors = []string{"white", "black", "red", "yellow", "green", "blue", "any"}
+var floorColors = []string{"white", "black", "red", "yellow", "green", "blue", "not_white", "change"}
+
+// stopColorHelp explains stop_on_color once, at the parameter of every tool that has it.
+const stopColorHelp = "Bodenfarbe, an der die Bewegung endet (reason color). Ein Farbname: sobald eine der vier Bodensonden diese Farbe sieht. not_white: jede Farbe außer Weiß, also der nächste farbige oder schwarze Streifen. change: der erste Farbwechsel, egal von welcher Farbe aus, also sobald zwei Sonden eine Farbe sehen, die beim Start keine Sonde gesehen hat (auch von Rot auf Weiß). Nur für Farbnamen und not_white gilt: Steht der Roboter beim Start schon auf der Farbe, zählt sie erst, wenn er sie verlassen hat und wieder erreicht; von einem roten Feld aus fährt er mit not_white also über Weiß hinweg bis zur nächsten Farbe. Endet die Bewegung aus einem anderen Grund, steht stop_color_reached false im Ergebnis: Die Farbe kam nicht."
+
+func stopColorProp() map[string]any {
+	return map[string]any{"type": "string", "enum": floorColors, "description": stopColorHelp}
+}
+
+// withAliases replaces argument values that have a clearer name by now.
+// Stored team tools and prompts written earlier may still say "any".
+func withAliases(args map[string]any) map[string]any {
+	if args["stop_on_color"] != "any" {
+		return args
+	}
+	out := make(map[string]any, len(args))
+	for k, v := range args {
+		out[k] = v
+	}
+	out["stop_on_color"] = "not_white"
+	return out
+}
 
 // blockedHelp explains the reasons blocked and tilted once, in the drive tool; the others refer to it.
 const blockedHelp = "reason blocked heißt: Der Roboter steckt fest. Er ist gegen etwas gestoßen, das der Abstandssensor nicht sieht (zu niedrig, näher als 5 cm, seitlich oder hinter ihm). blocked_by sagt, woran er es gemerkt hat: motor_power heißt, die Motoren brauchten deutlich mehr Kraft, als das Tempo verlangt, er drückt also gegen etwas, das nicht nachgibt, und die Räder drehen dabei durch; nose_up heißt, seine Nase hat sich gehoben, er klettert also auf etwas hinauf. driven_cm ist dann zu groß, weil durchdrehende Räder mitzählen. Fahr nicht noch einmal in dieselbe Richtung, sondern erst ein Stück in die Gegenrichtung (nach einer Vorwärtsfahrt zum Beispiel drive mit cm -10), dreh dich weg und nimm einen anderen Weg. reason tilted heißt: Der Roboter ist umgekippt oder wurde hochgehoben (mehr als 45 Grad geneigt); read_sensors zeigt mit tilted, ob er wieder steht."
@@ -609,28 +644,28 @@ func builtins() []*tool {
 		{
 			name:   "drive_arc",
 			manual: true, ends: []string{"done", "color"},
-			desc: "Fährt vorwärts eine Kurve auf einem Kreis mit dem Radius radius_cm (gemessen bis zur Kreismitte). degrees sagt, wie weit sich die Fahrtrichtung dabei dreht: 360 ist ein ganzer Kreis, 180 ein Halbkreis, 90 eine Viertelkurve. Positiv ist eine Rechtskurve, negativ eine Linkskurve. Mit stop_on_color hält er vorher an, sobald die Bodenfarbe erscheint (reason color), wie bei drive_until. Hält von selbst bei einem Hindernis an; steckt er fest, endet er mit reason blocked (wie bei drive). Nach 20 Sekunden ist Schluss (reason timeout); mit Standardtempo schafft er darin etwa 2,5 m, größere Kreise also in Teilen oder schneller fahren. Ergebnis: turned_deg, driven_cm, reason (done, color, obstacle, blocked, stopped, tilted, timeout), color, floor (wie bei drive, Position in cm entlang der Kurve) und min_distance_cm.",
+			desc: "Fährt vorwärts eine Kurve auf einem Kreis mit dem Radius radius_cm (gemessen bis zur Kreismitte). degrees sagt, wie weit sich die Fahrtrichtung dabei dreht: 360 ist ein ganzer Kreis, 180 ein Halbkreis, 90 eine Viertelkurve. Positiv ist eine Rechtskurve, negativ eine Linkskurve. Mit stop_on_color hält er vorher an, sobald die Bodenfarbe erscheint (reason color), wie bei drive_until; mit change am ersten Farbwechsel. Hält von selbst bei einem Hindernis an; steckt er fest, endet er mit reason blocked (wie bei drive). Nach 20 Sekunden ist Schluss (reason timeout); mit Standardtempo schafft er darin etwa 2,5 m, größere Kreise also in Teilen oder schneller fahren. Ergebnis: turned_deg, driven_cm, reason (done, color, obstacle, blocked, stopped, tilted, timeout), color, floor (wie bei drive, Position in cm entlang der Kurve), min_distance_cm und stop_color_reached false, wenn stop_on_color verlangt war und nicht kam.",
 			props: static(map[string]any{
 				"radius_cm":     map[string]any{"type": "number", "minimum": 10, "maximum": 200},
 				"degrees":       map[string]any{"type": "number", "minimum": -720, "maximum": 720},
-				"stop_on_color": map[string]any{"type": "string", "enum": floorColors},
+				"stop_on_color": stopColorProp(),
 				"speed":         map[string]any{"type": "number", "minimum": 5, "maximum": 80, "description": "Umdrehungen pro Minute, Standard 40."},
 			}),
 			required: []string{"radius_cm", "degrees"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
 				args := c.pick("radius_cm", "stop_on_color", "speed")
 				args["deg"] = c.num("degrees", 0)
-				return c.command(ctx, c.robots[0], "drive_arc", args, motionTimeout)
+				return c.colorMotion(ctx, "drive_arc", args)
 			},
 		},
 		{
 			name:   "drive_until",
 			manual: true, ends: []string{"wall", "color", "obstacle", "max_cm"},
-			desc: "Fährt geradeaus, bis eine Wand näher als stop_below_cm ist (reason wall), die Bodenfarbe stop_on_color erscheint (reason color) oder max_cm gefahren sind (reason max_cm). Vor einem Hindernis hält er immer von selbst an (reason obstacle), auch ohne stop_below_cm. Steckt er fest, endet er mit reason blocked (wie bei drive). Die Farbe zählt, sobald eine der vier Bodensonden sie sieht; any ist jede Farbe außer Weiß. Steht der Roboter beim Start schon auf der Farbe, zählt sie erst, wenn er sie verlassen hat und wieder erreicht. Der Roboter prüft das selbst mit geglätteten Messwerten. Ergebnis: driven_cm, reason, distance_cm, color, floor (wie bei drive) und min_distance_cm.",
+			desc: "Fährt geradeaus, bis eine Wand näher als stop_below_cm ist (reason wall), die Bodenfarbe stop_on_color erscheint (reason color) oder max_cm gefahren sind (reason max_cm). Vor einem Hindernis hält er immer von selbst an (reason obstacle), auch ohne stop_below_cm. Steckt er fest, endet er mit reason blocked (wie bei drive). Für stop_on_color gibt es Farbnamen, not_white (jede Farbe außer Weiß) und change (der erste Farbwechsel, egal von welcher Farbe aus: nimm change für \"fahre, bis sich die Bodenfarbe ändert\"); die Einzelheiten stehen am Parameter. Der Roboter prüft das selbst mit geglätteten Messwerten. Ergebnis: driven_cm, reason, distance_cm, color, floor (wie bei drive), min_distance_cm und stop_color_reached false, wenn stop_on_color verlangt war und die Fahrt aus einem anderen Grund endete: Dann ist das Ziel nicht erreicht.",
 			props: static(map[string]any{
 				"max_cm":        map[string]any{"type": "number", "minimum": 1, "maximum": 300},
 				"stop_below_cm": map[string]any{"type": "number", "minimum": 3, "maximum": 100},
-				"stop_on_color": map[string]any{"type": "string", "enum": floorColors},
+				"stop_on_color": stopColorProp(),
 				"speed":         map[string]any{"type": "number", "minimum": 5, "maximum": 80},
 			}),
 			required: []string{"max_cm"}, robot: robotOne,
@@ -641,7 +676,7 @@ func builtins() []*tool {
 						args[k] = v
 					}
 				}
-				return c.command(ctx, c.robots[0], "drive_until", args, motionTimeout)
+				return c.colorMotion(ctx, "drive_until", args)
 			},
 		},
 		{
@@ -677,16 +712,16 @@ func builtins() []*tool {
 		{
 			name:   "follow_line_until",
 			manual: true, ends: []string{"color", "crossing", "max_cm"},
-			desc: "Folgt einer Linie auf dem Boden und lenkt dabei selbst. Endet an der Farbe stop_on_color (reason color, zählt wie bei drive_until), an einer Kreuzung (reason crossing, abschaltbar mit stop_at_crossing false), wenn die Linie aufhört (reason line_lost) oder nach max_cm (reason max_cm). Vor einem Hindernis hält er von selbst an (reason obstacle); steckt er fest, endet er mit reason blocked (wie bei drive). Ergebnis: driven_cm, reason, color und floor (wie bei drive).",
+			desc: "Folgt einer Linie auf dem Boden und lenkt dabei selbst. Endet an der Farbe stop_on_color (reason color, zählt wie bei drive_until; change hält an der nächsten Farbmarke, weil die Sonden Schwarz und Weiß schon beim Start sehen), an einer Kreuzung (reason crossing, abschaltbar mit stop_at_crossing false), wenn die Linie aufhört (reason line_lost) oder nach max_cm (reason max_cm). Vor einem Hindernis hält er von selbst an (reason obstacle); steckt er fest, endet er mit reason blocked (wie bei drive). Ergebnis: driven_cm, reason, color, floor (wie bei drive) und stop_color_reached false, wenn stop_on_color verlangt war und nicht kam.",
 			props: static(map[string]any{
 				"max_cm":           map[string]any{"type": "number", "minimum": 1, "maximum": 300},
-				"stop_on_color":    map[string]any{"type": "string", "enum": floorColors},
+				"stop_on_color":    stopColorProp(),
 				"stop_at_crossing": map[string]any{"type": "boolean", "description": "Standard true."},
 				"speed":            map[string]any{"type": "number", "minimum": 10, "maximum": 60, "description": "Standard 30."},
 			}),
 			required: []string{"max_cm"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				return c.command(ctx, c.robots[0], "follow_line_until", c.pick("max_cm", "stop_on_color", "stop_at_crossing", "speed"), motionTimeout)
+				return c.colorMotion(ctx, "follow_line_until", c.pick("max_cm", "stop_on_color", "stop_at_crossing", "speed"))
 			},
 		},
 		{

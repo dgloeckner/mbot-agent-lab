@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -24,6 +25,7 @@ type robotBus struct {
 	handler func(string, []byte)
 	cmds    []string
 	args    map[string]map[string]any // last args per command name
+	reason  protocol.Reason           // if set, every command ends with it
 }
 
 func (b *robotBus) Handle(_ string, _ int, fn func(string, []byte)) error {
@@ -46,12 +48,15 @@ func (b *robotBus) Publish(topic string, payload []byte, _ bool, _ byte) error {
 		b.args = map[string]map[string]any{}
 	}
 	b.args[cmd.Name] = cmd.Args
-	h := b.handler
+	h, reason := b.handler, b.reason
 	b.mu.Unlock()
 	res := protocol.Result{ID: cmd.ID, OK: true, Reason: protocol.ReasonDone}
 	if cmd.Name == "drive_until" {
 		res.Reason = protocol.ReasonWall
 		res.Data = json.RawMessage(`{"driven_cm":42,"distance_cm":11,"color":"white"}`)
+	}
+	if reason != "" {
+		res.Reason = reason
 	}
 	raw, _ := json.Marshal(res)
 	go h(protocol.Topic(id, protocol.TopicResult), raw)
@@ -206,6 +211,73 @@ func TestCallRobotTools(t *testing.T) {
 	}
 	if bus.cmds[0] != "mbot-2:drive_until" {
 		t.Errorf("first command = %v", bus.cmds)
+	}
+}
+
+func TestStopOnColor(t *testing.T) {
+	r, bus, _ := setup(t, map[string]string{"mbot-1": "Scout"})
+	env := &Env{TeamID: "rot"}
+	ctx := context.Background()
+	sent := func(tool string) any {
+		bus.mu.Lock()
+		defer bus.mu.Unlock()
+		return bus.args[tool]["stop_on_color"]
+	}
+
+	// The model is offered not_white and change, and no longer the name "any".
+	for _, tool := range []string{"drive_until", "drive_arc", "follow_line_until"} {
+		prop := find(r, env, tool)["properties"].(map[string]any)["stop_on_color"].(map[string]any)
+		enum := fmt.Sprint(prop["enum"])
+		if !strings.Contains(enum, "not_white") || !strings.Contains(enum, "change") || strings.Contains(enum, "any") {
+			t.Errorf("%s: stop_on_color enum = %s", tool, enum)
+		}
+		if d, _ := prop["description"].(string); !strings.Contains(d, "beim Start") || !strings.Contains(d, "stop_color_reached") {
+			t.Errorf("%s: the parameter must explain the start rule and the miss itself: %q", tool, d)
+		}
+	}
+
+	// "any" still works: the robot gets the name it knows.
+	got := schemaOf(t, r.Call(ctx, env, "drive_until", `{"max_cm":50,"stop_on_color":"any"}`))
+	if got["ok"] != true || sent("drive_until") != "not_white" {
+		t.Errorf("any: result %v, robot got stop_on_color %v, want not_white", got, sent("drive_until"))
+	}
+	for _, v := range []string{"any", "not_white", "change"} {
+		if err := r.CheckArgs("drive_until", map[string]any{"max_cm": 50.0, "stop_on_color": v}); err != nil {
+			t.Errorf("a block with stop_on_color %s: %v", v, err)
+		}
+	}
+	block := map[string]any{"max_cm": 50.0, "stop_on_color": "any"}
+	if _ = r.CheckArgs("drive_until", block); block["stop_on_color"] != "any" {
+		t.Errorf("checking a block must not change it: %v", block)
+	}
+
+	// The fake robot ends drive_until at a wall: a stop color that was asked for did not come.
+	if got["reason"] != "wall" || got["stop_color_reached"] != false {
+		t.Errorf("missed stop color = %v, want stop_color_reached false", got)
+	}
+	got = schemaOf(t, r.Call(ctx, env, "drive_until", `{"max_cm":50}`))
+	if _, ok := got["stop_color_reached"]; ok {
+		t.Errorf("no stop color asked for, but the result says %v", got)
+	}
+	for _, c := range []struct{ tool, args string }{
+		{"drive_until", `{"max_cm":50,"stop_on_color":"change"}`},
+		{"drive_arc", `{"radius_cm":30,"degrees":90,"stop_on_color":"red"}`},
+		{"follow_line_until", `{"max_cm":50,"stop_on_color":"not_white"}`},
+	} {
+		bus.mu.Lock()
+		bus.reason = protocol.ReasonColor
+		bus.mu.Unlock()
+		got = schemaOf(t, r.Call(ctx, env, c.tool, c.args))
+		if _, ok := got["stop_color_reached"]; ok || got["reason"] != "color" {
+			t.Errorf("%s reached its color, result = %v", c.tool, got)
+		}
+		bus.mu.Lock()
+		bus.reason = protocol.ReasonBlocked
+		bus.mu.Unlock()
+		got = schemaOf(t, r.Call(ctx, env, c.tool, c.args))
+		if got["stop_color_reached"] != false {
+			t.Errorf("%s got blocked, result = %v, want stop_color_reached false", c.tool, got)
+		}
 	}
 }
 

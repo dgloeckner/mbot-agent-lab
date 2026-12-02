@@ -15,6 +15,9 @@ took on 2026-11-22 that change it are listed right below; they win over the text
 >    a row; the built-in color names are the fallback without calibration.
 > 6. Calibration values reach the robot in a new MQTT message `config` (server to robot, after
 >    `hello`), stored per robot by the server; the control room gets the calibration functions.
+> 7. `stop_on_color` (2026-11-27): `any` is called `not_white`, which is what it means, and
+>    `change` stops at the first change of the floor color. Also `white` is a value. Details in
+>    `docs/protocol.md`, "Rules".
 >
 > Status: G1 to G3 are implemented (band world and `sim/grid.py`, four probes, color
 > classification and `calibrate_colors`, floor trace). See `docs/protocol.md` for the format.
