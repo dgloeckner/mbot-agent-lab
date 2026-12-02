@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSaver, freeName, idleRun, problemsByBlock, reduceRun, shouldReload, toolName } from './toolrun'
+import { createSaver, currentBlockly, freeName, idleRun, problemsByBlock, reduceRun, shouldReload, toolName } from './toolrun'
 import type { ProgramEvent } from './types'
 
 const ev = (e: Partial<ProgramEvent>): ProgramEvent => ({ run: 'r1', program: 'p1', phase: 'before', ...e }) as ProgramEvent
@@ -89,5 +89,20 @@ describe('team tool helpers', () => {
   })
   it('finds a free default name', () => {
     expect(freeName(['werkzeug_1', 'quadrat'])).toBe('werkzeug_2')
+  })
+})
+
+describe('currentBlockly', () => {
+  it('renames the stop color "any" to "not_white" wherever a block carries it', () => {
+    const field = (v: string) => ({ type: 'tool_drive_until', id: 'u', fields: { max_cm: 50, stop_on_color: v } })
+    const old = { blocks: { blocks: [{ type: 'lab_tool', inputs: { BODY: { block: { ...field('any'), next: { block: field('blue') } } } } }] } }
+    const now = currentBlockly(old)
+    expect(now.blocks.blocks[0].inputs.BODY.block.fields.stop_on_color).toBe('not_white')
+    expect(now.blocks.blocks[0].inputs.BODY.block.next.block.fields.stop_on_color).toBe('blue')
+    expect(old.blocks.blocks[0].inputs.BODY.block.fields.stop_on_color).toBe('any')
+  })
+  it('leaves a missing workspace and other "any" texts alone', () => {
+    expect(currentBlockly(undefined)).toBeNull()
+    expect(currentBlockly({ fields: { text: 'any' } })).toEqual({ fields: { text: 'any' } })
   })
 })

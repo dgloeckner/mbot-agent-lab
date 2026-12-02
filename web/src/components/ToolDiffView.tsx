@@ -7,6 +7,7 @@ import * as Blockly from 'blockly/core'
 import { api } from '../api'
 import { defineBlocks, MEDIA } from '../blocklySetup'
 import { LEGEND, layoutFor, marksFor, stateLabel, textChanges, type SideMarks } from '../tooldiff'
+import { currentBlockly } from '../toolrun'
 import type { ToolDiff, ToolState } from '../types'
 
 const MIN_H = 140
@@ -41,7 +42,7 @@ function Picture({ tool, marks, label }: { tool: ToolState; marks: SideMarks; la
       })
       Blockly.Events.disable()
       try {
-        Blockly.serialization.workspaces.load(tool.blockly as any, ws)
+        Blockly.serialization.workspaces.load(currentBlockly(tool.blockly) as any, ws)
       } finally {
         Blockly.Events.enable()
       }

@@ -42,7 +42,7 @@ const (
 
 // ColorLabels are the German names of floor and light colors.
 var ColorLabels = map[string]string{
-	"white": "weiß", "black": "schwarz", "red": "rot", "yellow": "gelb", "green": "grün", "blue": "blau", "any": "irgendeine Farbe",
+	"white": "weiß", "black": "schwarz", "red": "rot", "yellow": "gelb", "green": "grün", "blue": "blau", "not_white": "nicht weiß", "change": "anders als am Start",
 	"purple": "lila", "cyan": "türkis", "orange": "orange", "off": "aus",
 }
 

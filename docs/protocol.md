@@ -133,10 +133,20 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
 - **Trace:** every motion skill except `scan` and `retrace_path` reports `floor` (and `floor_truncated` when cut
   off) and `min_distance_cm`, also when it ends with `stopped`, `obstacle`, `blocked` or another
   abort.
-- **`stop_on_color`:** `white`, `black`, `red`, `yellow`, `green`, `blue` or `any` (anything but
-  white). It triggers when one of the four probes sees the color. A color the probes already see
-  at the start counts only after they have left it (a robot in the red start field can drive back
-  to red). Same for `drive_until`, `drive_arc` and `follow_line_until`.
+- **`stop_on_color`:** a color name (`white`, `black`, `red`, `yellow`, `green`, `blue`),
+  `not_white` or `change`. Same for `drive_until`, `drive_arc` and `follow_line_until`.
+  - A color name triggers when one of the four probes sees that color, `not_white` when one sees
+    anything but white. For both, a color the probes already see at the start counts only after
+    they have left it: a robot in the red start field can drive back to red, and with
+    `not_white` it crosses the white behind the field to the next color.
+  - `change` triggers at the first change of the floor: when two probes see a color none of the
+    four saw at the start. Comparing with all four keeps a start on the edge between two colors
+    from ending the motion at once. Two probes, because a single probe half on a tape edge can
+    read any color for as long as the robot runs along that edge, as it does when following a
+    line. On a line the probes see black and white from the start, so `change` ends at the next
+    color mark.
+  - An unclear probe (`?`) never triggers. The robot knows no other value; the server translates
+    the former name `any` to `not_white` (`docs/tools.md`).
 - **Filtered sensors:** every decision on the robot uses filtered readings (`robot/src/sense.py`):
   distance as the median of the last 7 valid readings (dropouts below 2 cm ignored; 10 dropouts
   in a row mean the sensor is blind, and the distance reads 0), the floor

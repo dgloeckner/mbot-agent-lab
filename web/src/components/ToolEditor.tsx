@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import * as Blockly from 'blockly/core'
 import { api } from '../api'
 import { darkTheme, defineBlocks, lightTheme, MEDIA, pageIsDark } from '../blocklySetup'
-import { isEmptyTool, problemsByBlock, toolName } from '../toolrun'
+import { currentBlockly, isEmptyTool, problemsByBlock, toolName } from '../toolrun'
 import {
   agent,
   busy,
@@ -113,7 +113,7 @@ function Workspace({
         Blockly.Events.disable()
         try {
           w.clear()
-          Blockly.serialization.workspaces.load(state as any, w)
+          Blockly.serialization.workspaces.load(currentBlockly(state) as any, w)
         } finally {
           Blockly.Events.enable()
           loading.current = false

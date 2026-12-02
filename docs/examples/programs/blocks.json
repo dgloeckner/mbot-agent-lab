@@ -140,8 +140,12 @@
               "blue"
             ],
             [
-              "irgendeine Farbe",
-              "any"
+              "nicht weiß",
+              "not_white"
+            ],
+            [
+              "anders als am Start",
+              "change"
             ]
           ],
           "type": "field_dropdown"
@@ -220,8 +224,12 @@
               "blue"
             ],
             [
-              "irgendeine Farbe",
-              "any"
+              "nicht weiß",
+              "not_white"
+            ],
+            [
+              "anders als am Start",
+              "change"
             ]
           ],
           "type": "field_dropdown"

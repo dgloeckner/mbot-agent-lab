@@ -39,6 +39,11 @@ it('words tool calls and runs', () => {
   expect(describe(tool)).toBe('drive_until(max_cm: 120, robot: Scout) → Wand erreicht, 42 cm gefahren, Abstand 14 cm')
   const blocked = { ...tool, data: { name: 'drive', args: { cm: 50 }, result: { ok: false, reason: 'blocked', blocked_by: 'motor_power', driven_cm: 31 } } }
   expect(describe(blocked)).toBe('drive(cm: 50) → steckt fest (Motoren brauchen zu viel Kraft)')
+  // A motion that was to end at a floor color and ended otherwise says so.
+  const missed = { ...tool, data: { name: 'drive_until', args: { max_cm: 200, stop_on_color: 'change' }, result: { ok: true, reason: 'max_cm', driven_cm: 200, stop_color_reached: false } } }
+  expect(describe(missed)).toBe('drive_until(max_cm: 200, stop_on_color: change) → Strecke erreicht, Stoppfarbe nicht erreicht, 200 cm gefahren')
+  const stuck = { ...tool, data: { name: 'drive_until', args: { max_cm: 200, stop_on_color: 'not_white' }, result: { ok: false, reason: 'blocked', blocked_by: 'motor_power', stop_color_reached: false } } }
+  expect(describe(stuck)).toBe('drive_until(max_cm: 200, stop_on_color: not_white) → steckt fest (Motoren brauchen zu viel Kraft), Stoppfarbe nicht erreicht')
   const failed = { ...tool, data: { name: 'turn', args: {}, result: { ok: false, error: 'Es fehlt das Argument "degrees".' } } }
   expect(describe(failed)).toBe('turn() → Es fehlt das Argument "degrees".')
   expect(describe({ id: 2, at: '', source: 'system', kind: 'run_end', data: { reason: 'stop', by: 'Team' } })).toBe('Lauf gestoppt von euch')

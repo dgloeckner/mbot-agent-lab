@@ -152,3 +152,12 @@ export function freeName(taken: string[]): string {
 export function shouldReload(openId: string | null, eventId: string, ownSaveAt: string | null, serverAt: string): boolean {
   return openId !== null && openId === eventId && serverAt !== ownSaveAt
 }
+
+/**
+ * A stored block workspace with the names the blocks have today. A dropdown
+ * drops a value it does not know and falls back to its first option, so a
+ * renamed value must be translated before loading: "any" is now "not_white".
+ */
+export function currentBlockly<T>(state: T): T {
+  return JSON.parse(JSON.stringify(state ?? null).replaceAll('"stop_on_color":"any"', '"stop_on_color":"not_white"'))
+}
