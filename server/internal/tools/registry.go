@@ -568,6 +568,9 @@ func (c *call) pick(keys ...string) map[string]any {
 	return out
 }
 
+// sayHelp ends the answer to a say nobody got: what say is for and what to use instead.
+const sayHelp = "say erreicht nur die Agenten anderer Teams. Für das Display eures Roboters nimm show_text, für euer eigenes Team tell_team."
+
 // motionTimeout is the robot's limit per motion command plus two seconds.
 const motionTimeout = 22 * time.Second
 
@@ -851,7 +854,7 @@ func builtins() []*tool {
 		{
 			name:   "say",
 			manual: false, ends: []string{"done"},
-			desc: "Sagt einem anderen Agenten (oder \"alle\") etwas. Der Text erscheint auch auf dem Display eures Roboters. Höchstens 60 Zeichen.",
+			desc: "Schickt dem Agenten eines anderen Teams eine Nachricht, mit \"alle\" den Agenten aller anderen Teams. Das ist keine Sprachausgabe und erreicht nicht euer eigenes Team: Für das Display eures Roboters nimm show_text, für euer Team tell_team. Der Text erscheint auch auf dem Display eures Roboters. Höchstens 60 Zeichen. Ergebnis: delivered, die Teams, deren Agent die Nachricht bekommen hat. Läuft gerade kein Agent eines anderen Teams, bekommt sie niemand (ok false).",
 			props: func(env *Env) map[string]any {
 				to := append(append([]string(nil), env.Agents...), AllRobots)
 				sort.Strings(to[:len(to)-1])
@@ -874,8 +877,16 @@ func builtins() []*tool {
 					_ = c.command(ctx, rb, "show_text", map[string]any{"text": text}, 2*time.Second)
 					break // the first robot is the speaker
 				}
-				delivered := c.env.Say(c.str("to"), text)
-				return map[string]any{"ok": len(delivered) > 0, "delivered": delivered}
+				to := c.str("to")
+				if delivered := c.env.Say(to, text); len(delivered) > 0 {
+					return map[string]any{"ok": true, "delivered": delivered}
+				}
+				out := fail("%s hat die Nachricht nicht bekommen: Der Agent dieses Teams läuft gerade nicht. %s", to, sayHelp)
+				if strings.EqualFold(to, AllRobots) {
+					out = fail("Niemand hat die Nachricht bekommen: Gerade läuft kein Agent eines anderen Teams. %s", sayHelp)
+				}
+				out["delivered"] = []string{}
+				return out
 			},
 		},
 		{

@@ -38,7 +38,7 @@ var Catalog = []Info{
 	{Name: "play_melody", Group: "Ausdrücken", Params: "notes", Summary: "Spielt eine Melodie aus Tonhöhe und Dauer.", Ready: false},
 	{Name: "gesture", Group: "Ausdrücken", Params: "kind: nod, shake, spin", Summary: "Nicken, Kopfschütteln oder Drehen.", Ready: false},
 	{Name: "identify", Group: "Ausdrücken", Params: "", Summary: "Blinkt und piept, damit ihr euren Roboter findet.", Ready: true},
-	{Name: "say", Group: "Reden", Params: "to, text, emotion?", Summary: "Sagt etwas zu einem anderen Agenten oder zu allen.", Ready: true},
+	{Name: "say", Group: "Reden", Params: "to, text, emotion?", Summary: "Schickt dem Agenten eines anderen Teams oder allen anderen eine Nachricht.", Ready: true},
 	{Name: "tell_team", Group: "Reden", Params: "text", Summary: "Schreibt euch eine Nachricht.", Ready: true},
 	{Name: "remember", Group: "Merken", Params: "text", Summary: "Legt eine Notiz an, die auch im nächsten Lauf bleibt.", Ready: true},
 	{Name: "forget", Group: "Merken", Params: "note_id", Summary: "Löscht eine Notiz.", Ready: true},
