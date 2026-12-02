@@ -52,3 +52,48 @@ func TestFakeTriesAnUnofferedToolOnce(t *testing.T) {
 		t.Errorf("second answer = %+v", resp.Message)
 	}
 }
+
+// With the small cut the scripted model follows the right-hand wall. When the
+// history is cut off at a robot event in the middle of the walk, it must not
+// start over with a turn to the right: after a turn that found a wall, a
+// second one would face it backwards. It looks first and goes on from there.
+func TestFakeKeepsItsPlaceWhenTheHistoryIsCutAtARobotEvent(t *testing.T) {
+	tools := []llm.Tool{
+		{Name: "read_sensors", Parameters: []byte(`{}`)},
+		{Name: "finish", Parameters: []byte(`{}`)},
+	}
+	for _, name := range []string{"ein_feld", "rechts", "links"} {
+		tools = append(tools, llm.Tool{Name: name, Description: "x " + agent.TeamToolNote, Parameters: []byte(`{}`)})
+	}
+	f := llm.Fake{Delay: 1}
+	call := func(msgs []llm.Message) string {
+		t.Helper()
+		resp, err := f.Chat(context.Background(), llm.Request{Messages: msgs, Tools: tools})
+		if err != nil || len(resp.Message.ToolCalls) != 1 {
+			t.Fatalf("answer = %+v, %v", resp.Message, err)
+		}
+		return resp.Message.ToolCalls[0].Function.Name
+	}
+	sys := llm.Message{Role: llm.RoleSystem, Content: "x"}
+
+	// The start of a run: look to the right.
+	if got := call([]llm.Message{sys, {Role: llm.RoleUser, Content: `{"von":"System","art":"start"}`}}); got != "rechts" {
+		t.Errorf("start = %s, want rechts", got)
+	}
+	// Cut off at an event: look ahead, then decide as after any turn.
+	cut := []llm.Message{sys, {Role: llm.RoleUser, Content: "(Ältere Nachrichten dieses Laufs sind ausgelassen.)\n\nPosteingang (älteste zuerst):\n" +
+		`{"von":"Roboter rot","vor_s":0,"art":"obstacle_near","daten":{"distance_cm":14}}`}}
+	if got := call(cut); got != "read_sensors" {
+		t.Fatalf("after the cut = %s, want read_sensors", got)
+	}
+	wall := append(cut, llm.Message{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{{ID: "a", Type: "function", Function: llm.FunctionCall{Name: "read_sensors", Arguments: "{}"}}}},
+		llm.Message{Role: llm.RoleTool, Name: "read_sensors", ToolCallID: "a", Content: `{"distance_cm":15}`})
+	if got := call(wall); got != "links" {
+		t.Errorf("wall ahead = %s, want links", got)
+	}
+	// A message from the team is a new instruction, as before.
+	team := []llm.Message{sys, {Role: llm.RoleUser, Content: `{"von":"Team","text":"weiter"}` + "\n" + `{"von":"Roboter rot","art":"obstacle_near"}`}}
+	if got := call(team); got != "rechts" {
+		t.Errorf("team message = %s, want rechts", got)
+	}
+}
