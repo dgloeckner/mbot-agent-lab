@@ -192,12 +192,23 @@ class TimedRun(SkillRun):
         ns["ticks_diff"] = lambda a, b: a - b
         ns["sleep_ms"] = lambda ms: clock.sleep(ms / 1000.0)
         self.robot = ns["Robot"]()
+        self.last_hb = None  # heartbeats begin with the first command
         self.settle(8)  # switched on a moment ago: the filters have their readings
         self.client = MemoryClient.instances[-1]
         self.n = 0
 
+    def hb(self):
+        self.last_hb = self.clock.t
+        SkillRun.hb(self)
+
     def iterate(self):
-        """One loop iteration and the rest of LOOP_MS, as in Robot.run."""
+        """One loop iteration and the rest of LOOP_MS, as in Robot.run.
+
+        The server's heartbeat comes twice a second, so the watchdog stays quiet
+        however long a test lets the loop run.
+        """
+        if self.last_hb is not None and self.clock.t - self.last_hb > 0.5:
+            self.hb()
         start = self.clock.t
         self.robot.iterate()
         self.clock.sleep(self.overhead)
@@ -218,7 +229,6 @@ class TimedRun(SkillRun):
     def result(self, cid, timeout=25, each=None):
         """Run the loop until the command's result arrives; each() runs after every iteration."""
         deadline = self.clock.t + timeout
-        last_hb = self.clock.t
         while self.clock.t < deadline:
             self.iterate()
             if each:
@@ -226,9 +236,6 @@ class TimedRun(SkillRun):
             for r in self.client.messages("result"):
                 if r["id"] == cid:
                     return r
-            if self.clock.t - last_hb > 0.5:
-                self.hb()
-                last_hb = self.clock.t
         raise AssertionError("%s did not finish within %ss" % (cid, timeout))
 
     def run(self, name, args, timeout=25):

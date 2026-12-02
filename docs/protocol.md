@@ -154,17 +154,25 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
   and a minimum duration, the nose-up and motor power states as described under "Blocked". The
   stop conditions of the line (`crossing`, `line_lost`) and of `turn_until_clear` must hold for
   several loop iterations. `state` and `event` carry the same filtered values.
-- **Distance readings:** one loop iteration during a drive takes about 100 ms of vendor calls,
-  with calibrated colors about half a second (`docs/measurements.md`), while a distance reading
-  takes 1 ms. So the robot reads the distance several times per iteration, between the slow calls
-  (at most once per 25 ms), feeds every reading to the median, and checks the stop for what is
-  ahead after each reading, not once per iteration. The battery is read every 10 s.
+- **Slow readings:** most vendor calls take 30 ms and more (`docs/measurements.md`), so the robot
+  reads only what a decision needs, as often as it needs it. The battery (33 ms) is read at most
+  once a minute and never while a motor runs; `state` carries the last value. The motor power
+  (32 ms per motor) is read every 120 ms, see "Blocked". Of the wheel encoders (27 ms per wheel)
+  a running motion reads one wheel per loop iteration, in turns, and carries the other forward
+  from its last reading with the speed it is told; where iterations are more than 150 ms apart
+  it reads both. What a motion reports at its end (`driven_cm`, `turned_deg`) is a reading of
+  both wheels after they stand. One loop iteration during a drive then takes about 55 ms of
+  vendor calls, with calibrated colors about half a second (RGB of four probes, 110 ms each).
+- **Distance readings:** a distance reading takes 1 ms. The robot reads the distance between the
+  slow calls, also between the three RGB calls of a probe (at most once per 25 ms), feeds every
+  reading to the median, and checks the stop for what is ahead after each reading, not once per
+  iteration.
 - **Obstacles:** the ultrasonic sensor looks forward in a cone of about 30°. A driving robot is
   nearer than its filtered distance says, and it does not stand the moment it is told to. So the
   robot counts with the way it still makes: its wheel speed (0.34 cm/s per RPM) times the lag of
   the filter plus 0.1 s of run-on. The lag is measured, not assumed: the time the last five
-  distance readings span, about 0.2 s during a drive, which makes about 4 cm at 40 RPM and 8 cm
-  at 80 RPM. Every forward motion (`drive`, `drive_until`, `drive_arc`, `follow_line_until`, the
+  distance readings span, 0.15 to 0.2 s during a drive, which makes about 4 cm at 40 RPM and
+  8 cm at 80 RPM. Every forward motion (`drive`, `drive_until`, `drive_arc`, `follow_line_until`, the
   drives of `retrace_path`) ends with `obstacle` once the filtered distance minus that way is
   below 8 cm, so it comes to stand about 8 cm before the obstacle at any speed, and does not
   start when that already holds for the speed it was asked for; the 2 cm above the original 6 cm
@@ -192,9 +200,9 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
   - **`motor_power`**, in every motion skill, also backwards and when turning: the motors need
     more power than their speed asks for. A held robot's wheels do not stand, the speed control
     keeps them turning and they slip; what rises is the power. Free driving needs
-    3.2 + 0.41 × RPM percent. The robot reads one motor per loop iteration, in turns, and ends
+    3.2 + 0.41 × RPM percent. The robot reads one motor every 120 ms, in turns, and ends
     the motion when the mean of both lies above that by more than 4 plus a tenth of it, for
-    0.4 s. Every motor stop starts the check anew.
+    0.4 s: 0.5 to 0.7 s after the robot began to push. Every motor stop starts the check anew.
   - **`nose_up`**, in forward motions only (the ones that end with `obstacle`): the pitch (median of
     the last three readings) rises more than 8° above its level at rest for 0.3 s (off again
     below 4°): the robot climbs what

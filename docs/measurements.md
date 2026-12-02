@@ -275,8 +275,10 @@ forward motions only). Lifting the front by 2 cm reads +8°.
 | `SN_LEVEL_SMOOTH` | 32 readings | not measured; the level at rest did not move |
 | `PITCH_NOSE_UP_SIGN` (`hw.py`) | 1 | front lifted 2 cm reads +8° |
 
-A power reading takes 32 ms, so the robot reads one motor per loop iteration, in turns, and only
-while the motors run.
+A power reading takes 32 ms, so the robot reads one motor every 120 ms (`SN_PWR_MS`), in turns,
+and only while the motors run: about the pace of the loop these values were measured with, one
+reading per iteration of 130 ms. Since the iteration became shorter, the pace is set by the
+clock; whether the thresholds hold with it is step 7 of "Stopping before an obstacle".
 
 ### Still to measure
 
@@ -302,22 +304,29 @@ against a wall with them.
 
 ### What is measured, and what follows from it
 
-Vendor calls of one loop iteration during a drive, from the run of 2026-11-27:
+Vendor calls of one loop iteration during a drive, from the times of the run of 2026-11-27. "Was"
+is the loop that read everything in every iteration:
 
-| Part of the iteration | Built-in color names | Calibrated colors (RGB) |
-| --- | --- | --- |
-| Pitch, roll, yaw, line offset, buttons, loudness | 2 ms | 2 ms |
-| Floor: four probes | 8 ms | 440 ms |
-| Motor power, one motor | 32 ms | 32 ms |
-| Wheel encoders (the skill's step) | 55 ms | 55 ms |
-| Battery, every 10 s | 33 ms | 33 ms |
-| Sum without the battery | about 100 ms | about 530 ms |
-| MQTT, display, the script's own Python | not measured | not measured |
+| Part of the iteration | Was | Built-in color names | Calibrated colors (RGB) |
+| --- | --- | --- | --- |
+| Pitch, roll, yaw, line offset, buttons, loudness | 2 ms | 2 ms | 2 ms |
+| Floor: four probes | 8 ms | 8 ms | 440 ms |
+| Battery | 33 ms | none while a motor runs | none while a motor runs |
+| Motor power, one motor | 32 ms | 32 ms every 120 ms: 15 ms | 32 ms |
+| Wheel encoders (the skill's step) | 55 ms | one wheel: 27 ms | both: 55 ms |
+| Sum | about 130 ms | about 55 ms | about 530 ms |
+| MQTT, display, the script's own Python | not measured | not measured | not measured |
 
-At 40 RPM the robot makes 13.6 cm/s, at 80 RPM 27.2 cm/s: 1.4 or 2.7 cm per iteration with the
+At 40 RPM the robot makes 13.6 cm/s, at 80 RPM 27.2 cm/s: 0.7 or 1.5 cm per iteration with the
 color names, 7 or 14 cm with RGB. One distance reading per iteration is too rare for a median
-over 7 readings, so the distance is read between the slow calls. The longest stretch without a
-reading is then the encoder read (55 ms).
+over 7 readings, so the distance is read between the slow calls and the stop is checked after
+every reading.
+
+In the simulator with these call times (and 10 ms per iteration for what is not measured), turns
+of 45 to 180 degrees land within 2 degrees and drives within 1 cm with the color names; with
+everything read in every iteration (133 ms there) it was 6 degrees and 1.3 cm. With RGB turns
+are off by up to 9 degrees and drives by up to 7 cm (11 and 8 before): half a second per step
+is too long.
 
 ### Constants and what they rest on
 
@@ -329,7 +338,9 @@ reading is then the encoder read (55 ms).
 | `SN_NEAR_CM`, `SN_NEAR_N`, `SN_NEAR_MS` | 30 cm, 4 readings, 1 s | the "too near" rule: a wall at 5 cm reads 300, one at 20 cm reads right; where between the two the blind zone begins is not measured | `near` |
 | `RF_STOP_CM` (`reflexes.py`) | 8 cm | must lie outside the blind zone, or every stop for an obstacle rests on the "too near" rule | `near` |
 | `SK_RUNON_S` (`skills.py`) | 0.1 s | the run-on counted into the stop. Measured: 0.02 to 0.04 s; the constant is the simulator's `motor_lag_s`. Too large means stopping a little early | `drive` |
-| `SN_BATTERY_MS` | 10 s | the battery changes over minutes | |
+| `SN_BATTERY_MS` | 60 s, never while a motor runs | the battery changes over minutes; only the display, `state` and `battery_low` use it | |
+| `SN_PWR_MS` | 120 ms | one motor's power per 120 ms, in turns: about the pace of the loop the thresholds of "Blocked" were measured with (one reading per iteration of 130 ms). `SN_HELD_MS` (400 ms) must stay above twice this | `block`, `ram` |
+| `HW_ENC_MAX_MS` (`hw.py`) | 150 ms | a wheel reading older than this is not carried forward with the commanded speed; rests on "commanded wheel travel reached within 100 ms after a start" and on the simulator's turns and drives | `drive`, step 6 |
 | `HW_RGB_ONE_CALL` (`hw.py`) | off | `get_color` has never run on the robot | `info` |
 | `ultrasonic_blind_cm`, `ultrasonic_period_s` (`sim/mbot2.json`) | 6 cm, 30 ms | assumed, simulator only | `near` |
 | `CALL_MS` (`sim/fakes/simstate.py`), `LOOP_OVERHEAD_MS` (`sim/tests/helpers.py`) | table above; 10 ms | measured per call; the overhead per iteration is assumed. The motor commands (`drive_speed`, `EM_stop`) cost nothing there because they are not measured | `info`, `loop` |
@@ -359,6 +370,15 @@ reading is then the encoder read (55 ms).
    `distance_cm` is within 2 cm of the ruler.
 5. **A wall met at a slant** (45° and 30°), without `stop_below_cm`, at speed 40 and 80: the front
    corner must stay off the wall.
+6. **Turns and drives** (one wheel is read per step, the other carried forward): `turn(90)` four
+   times must face the start again as well as before, and `drive(cm: 50)` at speed 40 and 80
+   must land within a centimetre of what `driven_cm` says, measured with a ruler.
+7. **Blocked** (the motor power is now read every 120 ms, whatever the loop does): let the robot
+   drive against a wall the sensor does not see (a low obstacle) at 20, 40 and 80 RPM and
+   backwards into a wall: `blocked` within about a second each time; and a lap with drives,
+   turns, arcs and line following without a single `blocked`. If either fails, repeat the
+   stations `block`, `power` and `ram` and check `SN_PWR_OVER`, `SN_PWR_OVER_PART` and
+   `SN_HELD_MS` against them.
 
 ### Results
 
@@ -378,6 +398,9 @@ reading is then the encoder read (55 ms).
 | The same without `stop_below_cm` | | |
 | Both with calibrated colors | | |
 | Slanted wall, 45° and 30°, at 40 and 80: touched? | | |
+| Four times `turn(90)`: error at the end; `drive(cm: 50)` at 40 and 80: ruler against `driven_cm` | | |
+| `blocked` at a low obstacle at 20 / 40 / 80 RPM and backwards: seconds until the result | | |
+| A lap without obstacles: any `blocked`? | | |
 
 ### What follows
 
@@ -400,19 +423,24 @@ reading is then the encoder read (55 ms).
 ### Open points
 
 - **The floor at the robot's real timing.** The floor pattern is read once per loop iteration and
-  counts after three equal readings. With about 100 ms per iteration the robot moves 1.4 cm per
-  reading at 40 RPM, so a stripe of 1.9 cm never gives three equal readings: in the simulator with
-  the call times on, a drive across the line field reports no stripe at 40 RPM, one of four at
-  20 RPM and all of them at 10 RPM; with calibrated colors (about 530 ms per iteration) none at
-  any of these speeds. `stop_on_color` rests on the same pattern. Not changed here.
+  counts after three equal readings. With about 65 ms per iteration the robot moves 0.9 cm per
+  reading at 40 RPM, so a stripe of 1.9 cm does not give three equal readings: in the simulator
+  with the call times on, a drive across the line field reports every stripe at 10 and 20 RPM,
+  some at 30 RPM and none at 40 RPM, the default speed; with calibrated colors (about half a
+  second per iteration) none at any of these speeds. `stop_on_color` rests on the same pattern.
+  Not changed here.
+- **Stop conditions counted in loop iterations** (`SK_CONFIRM`, `SK_CLEAR_CONFIRM`,
+  `SK_LOST_CONFIRM` in `skills.py`) last two to three times as long on the robot as in a 40 Hz
+  loop: `turn_until_clear` turns about 20 degrees further than there.
 - **Calibrated colors: one probe per iteration** instead of all four would shorten the iteration
   from about 530 to about 200 ms. Not done: it changes what a floor pattern is (four letters read
   at four different times), and the floor needs more than that (point above). The distance does
   not wait for it: it is read between the three calls of every probe, so the gaps between
   distance readings are no longer than with the color names.
-- **The encoder read** (55 ms for both wheels, inside the skill's step) is the longest stretch
-  without a distance reading. Reading the distance between the two wheels would need the skills to
-  cope with a motion that ends in the middle of their step.
+- **The motor power read** (32 ms) and the encoder read (27 ms for one wheel, inside the skill's
+  step) are the longest stretches without a distance reading with the color names. The distance
+  is never read inside a skill's step: a motion that the guard ends in the middle of its own
+  step would go on and command the motors.
 - **MQTT, display and the script's own Python** per iteration are not measured. The stop does not
   depend on them (`test_slow_loop_iterations`), the floor does.
 - **A robot put down inside the blind zone** reads 300 and drives until the motors feel the wall

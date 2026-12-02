@@ -479,10 +479,12 @@ def station_loop():
     """The vendor calls of one loop iteration of the robot script during a drive.
 
     In the order of robot/src/sense.py (Sense.read) and skills.py (DriveSkill.step),
-    with the distance read between the slow calls as Sense.ping does. Prints the
-    time of an iteration and the gaps between distance readings, with the
-    built-in color names and with RGB (calibrated colors). The robot script adds
-    MQTT, the display and its own Python on top.
+    with the distance read between the slow calls as Sense.ping does: one motor's
+    power every 120 ms (SN_PWR_MS), one wheel encoder per iteration (both with
+    RGB, where iterations are far apart), no battery. Prints the time of an
+    iteration and the gaps between distance readings, with the built-in color
+    names and with RGB (calibrated colors). The robot script adds MQTT, the
+    display and its own Python on top.
     """
     q = mbuild.quad_rgb_sensor
     for mode in ("names", "rgb"):
@@ -501,7 +503,8 @@ def station_loop():
 
         mbot2.EM_reset_angle("all")
         sleep_ms(150)
-        i = 0
+        i = k = 0
+        power_at = ticks_ms() - 1000
         t0 = ticks_ms()
         motors(LOOP_RPM, LOOP_RPM)
         while alive() and ticks_diff(ticks_ms(), t0) < LOOP_MS:
@@ -520,8 +523,10 @@ def station_loop():
                     q.get_blue(p, 1)
                     ping()
             ping()
-            i = 1 - i
-            mbot2.EM_get_power("EM2" if i else "EM1")
+            if ticks_diff(ticks_ms(), power_at) >= 120:
+                power_at = ticks_ms()
+                i = 1 - i
+                mbot2.EM_get_power("EM2" if i else "EM1")
             ping()
             q.get_offset_track(1)
             cyberpi.get_yaw()
@@ -529,7 +534,11 @@ def station_loop():
             cyberpi.controller.is_press("b")
             cyberpi.get_loudness("maximum")
             ping()
-            wheels()
+            if mode == "rgb":
+                wheels()
+            else:
+                k = 1 - k
+                mbot2.EM_get_angle("EM2" if k else "EM1")
             motors(LOOP_RPM, LOOP_RPM)
             ping()
             iters.append(ticks_diff(ticks_us(), it) / 1000)

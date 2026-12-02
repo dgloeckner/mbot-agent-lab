@@ -10,9 +10,12 @@
 # pattern counts only after it held for SN_FLOOR_STEADY readings in a row.
 # The robot never interprets patterns; it reports them.
 #
-# The distance: a reading costs 1 ms, most other vendor calls 30 ms and more
-# (docs/measurements.md), and one loop iteration during a drive needs several of
-# them. So the distance is not read once per iteration but by ping(), which
+# Slow readings: most vendor calls cost 30 ms and more (docs/measurements.md), so
+# what changes slowly or decides nothing fast is read rarely: the battery only
+# while the robot stands, one motor's power every SN_PWR_MS.
+#
+# The distance: a reading costs 1 ms, and one loop iteration during a drive
+# still needs several slow calls. So the distance is not read once per iteration but by ping(), which
 # read() and the loop call between the slow calls: every reading feeds the
 # median, the snapshot of this iteration gets the new value, and the loop's
 # guard runs at once (hook), so stopping for a wall does not wait for the rest
@@ -45,7 +48,8 @@ SN_NEAR_CM = 30         # a wall at 20 cm still read right (where the blind zone
                         # and at full speed the median is up to 6 cm behind
 SN_NEAR_N = 4           # the median needs at most this many readings from "near" to 300
 SN_NEAR_MS = 1000       # the robot runs on and its last readings arrive after the motors stopped
-SN_BATTERY_MS = 10000   # the battery is read this often: one reading costs 33 ms and it changes over minutes
+SN_BATTERY_MS = 60000   # the battery is read this often, and never while a motor runs: one reading
+                        # costs 33 ms, and only the display, the state and battery_low use it
 SN_FLOOR_STEADY = 3     # equal floor patterns in a row before the pattern changes
 SN_TILT_ON_DEG = 45     # tilted when pitch or roll goes beyond this ...
 SN_TILT_OFF_DEG = 30    # ... and level again only when both are below this
@@ -60,6 +64,9 @@ SN_PWR_PER_RPM = 0.41   # ... plus this per RPM, forward, backward and in turns
 SN_PWR_OVER = 4         # held when the mean of both motors is this far above it ...
 SN_PWR_OVER_PART = 0.1  # ... plus this share of it (a low battery needs more for the same speed) ...
 SN_HELD_MS = 400        # ... for this long: speeding up needs more for 200 ms
+SN_PWR_MS = 120         # one motor is read this often, in turns (a reading costs 32 ms): both within
+                        # 240 ms, well inside SN_HELD_MS. About the pace the robot's loop had while the
+                        # thresholds were measured, one reading per iteration of 130 ms
 
 # Color classification against reference values per probe (calibrate_colors).
 SN_LETTERS = "wkrygb"   # order of the reference values
@@ -203,6 +210,7 @@ class Sense:
         self.pwr = [0, 0]         # per motor: how far its last reading lay above the allowed power
         self.pwr_i = 0            # the motor read last
         self.pwr_n = 0            # readings since the motors started
+        self.pwr_t = 0            # time of the last one
         self.held_t = None        # since when the motors need too much
 
     def set_refs(self, refs):
@@ -354,10 +362,10 @@ class Sense:
 
         The speed control keeps the wheels turning whatever holds the robot, so
         the encoders show nothing; the power it needs for that does. Free
-        driving needs SN_PWR_BASE + SN_PWR_PER_RPM * speed. Reads one motor per
-        call, in turns (a reading is slow), judges each reading against the
-        speed its motor was told then, and takes the mean of both: held when
-        that stays too high for SN_HELD_MS. Every motor stop starts anew.
+        driving needs SN_PWR_BASE + SN_PWR_PER_RPM * speed. Reads one motor
+        every SN_PWR_MS, in turns (a reading is slow), judges each reading
+        against the speed its motor was told then, and takes the mean of both:
+        held when that stays too high for SN_HELD_MS. Every motor stop starts anew.
         """
         cmd = hw_cmd
         if cmd[2] != self.stops or not (cmd[0] or cmd[1]):
@@ -365,6 +373,9 @@ class Sense:
             self.pwr_n = 0
             self.held_t = None
             return False
+        if self.pwr_n and ticks_diff(now, self.pwr_t) < SN_PWR_MS:
+            return self.held_t is not None and ticks_diff(now, self.held_t) >= SN_HELD_MS
+        self.pwr_t = now
         i = self.pwr_i = 1 - self.pwr_i
         p = hw_power(i)
         # Against the speed at the time of the reading: the other motor's is one look old.
@@ -393,7 +404,7 @@ class Sense:
         # a line while following it, the outer ones see stripes and fields.
         if floor[0] == floor[3] and floor[0] != "?":
             self.color = SN_NAMES[floor[0]]
-        if self.battery is None or ticks_diff(now, self.battery_t) >= SN_BATTERY_MS:
+        if self.battery is None or not (hw_cmd[0] or hw_cmd[1]) and ticks_diff(now, self.battery_t) >= SN_BATTERY_MS:
             self.battery_t = now
             self.battery = int(hw_battery())
         self.ping()

@@ -39,10 +39,11 @@ def load(name):
     return json.loads((SIM / "worlds" / (name + ".json")).read_text())
 
 
-# From the first push to the result: the motors need too much for 0.4 s, then the
-# wheels come to rest, then the robot reads the distance at rest for the result
-# (0.15 s). With room for a busy machine.
-MAX_BLOCKED_S = 1.2
+# From the first push to the result: one motor is read every 0.12 s, so both have
+# shown the push after 0.24 s; they need too much for 0.4 s, then the wheels come
+# to rest, then the robot reads the distance at rest for the result (0.15 s).
+# With room for a busy machine.
+MAX_BLOCKED_S = 1.5
 SEEDS = (1, 2, 3)
 PUSH = {}                    # pushes against it: the motors need more
 CLIMB = {"nose_up_deg": 20}  # and climbs it: 21 degrees and more on the real robot
@@ -312,13 +313,16 @@ class FilterTest(unittest.TestCase):
         # Speeding up: more for 200 ms, then what the speed asks for.
         self.stop()
         self.assertFalse(any(self.held((80, 80), (11, 11), 200) + self.held((80, 80), (0, 0), 600)))
-        # Held: flagged after SN_HELD_MS, not before.
+        # Held: flagged SN_HELD_MS after both motors have shown it (one reading
+        # every SN_PWR_MS, in turns), not before.
         self.stop()
+        gap = self.ns["SN_PWR_MS"]
         held = self.held((40, 40), (10, 10), 1000)
-        self.assertIn(held.index(True), range(self.steps(ms), self.steps(ms) + 3), held)
-        # A break in between starts the time anew.
+        self.assertIn(held.index(True), range(self.steps(ms), self.steps(ms + 2 * gap) + 1), held)
+        # A break in between, long enough for both motors to show it, starts the time anew.
         self.stop()
-        runs = self.held((40, 40), (10, 10), 300) + self.held((40, 40), (0, 0), 100) + self.held((40, 40), (10, 10), 300)
+        runs = (self.held((40, 40), (10, 10), 300) + self.held((40, 40), (0, 0), 2 * gap + 50)
+                + self.held((40, 40), (10, 10), 300))
         self.assertFalse(any(runs))
 
     def test_held_at_every_speed_and_backwards(self):
@@ -344,15 +348,18 @@ class FilterTest(unittest.TestCase):
         self.ns["hw_motors_stop"]()
         self.assertFalse(any(self.held((40, 40), (10, 10), 350)))
 
-    def test_held_reads_one_motor_per_look(self):
+    def test_held_reads_one_motor_every_while(self):
+        # A reading costs 32 ms: one motor every SN_PWR_MS, in turns, however often the loop looks.
         calls = []
         self.ns["hw_power"] = lambda i: calls.append(i) or 20
         self.ns["hw_cmd"][0] = self.ns["hw_cmd"][1] = 40
-        for _ in range(4):
-            self.now += self.STEP_MS
+        gap = self.ns["SN_PWR_MS"]
+        for _ in range(4 * gap // 10):
+            self.now += 10
             self.sense.held(self.now)
         self.assertEqual(calls, [1, 0, 1, 0])
         self.ns["hw_cmd"][0] = self.ns["hw_cmd"][1] = 0
+        self.now += 10 * gap
         self.sense.held(self.now)
         self.assertEqual(len(calls), 4, "no reading while the motors are off")
 

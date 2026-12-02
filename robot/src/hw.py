@@ -8,6 +8,8 @@ import cyberpi
 import mbot2
 import mbuild
 
+from compat import ticks_ms, ticks_diff
+
 # The firmware's event system, as in the code mBlock generates for upload mode
 # (`@event.start`). VERIFY on the robot; without it the script starts directly.
 try:
@@ -80,15 +82,59 @@ def hw_motors_stop():
     mbot2.EM_stop("all")  # VERIFY
 
 
+# The wheel angles as last known: left, right (real readings), when each was
+# read, which wheel was read last, and the pair hw_wheels_now returned last.
+hw_enc = [0, 0, 0, 0, 0, 0, 0]
+HW_ENC_MAX_MS = 150  # a reading older than this is not carried forward: both wheels are read
+
+
 def hw_wheels_reset():
     mbot2.EM_reset_angle("all")  # VERIFY
+    hw_enc[0] = hw_enc[1] = hw_enc[5] = hw_enc[6] = 0
+    hw_enc[2] = hw_enc[3] = ticks_ms()
 
 
 def hw_wheels_deg():
-    """Return (left, right) wheel angles in degrees since reset, forward positive."""
-    left = mbot2.EM_get_angle("EM1")  # VERIFY port names and which side is EM1
-    right = mbot2.EM_get_angle("EM2")
-    return left, RIGHT_MOTOR_SIGN * right
+    """Return (left, right) wheel angles in degrees since reset, forward positive.
+
+    Reads both wheels: two calls, about 55 ms together."""
+    e = hw_enc
+    e[0] = e[5] = mbot2.EM_get_angle("EM1")  # VERIFY port names and which side is EM1
+    e[1] = e[6] = RIGHT_MOTOR_SIGN * mbot2.EM_get_angle("EM2")
+    e[2] = e[3] = ticks_ms()
+    return e[0], e[1]
+
+
+def hw_wheels_now():
+    """(left, right) wheel angles with one vendor call instead of two.
+
+    Reads one wheel, in turns, and carries the other forward from its last
+    reading with the speed it is told: the speed control holds a wheel on its
+    commanded travel (within 100 ms after a start, docs/measurements.md).
+    For the steps of a running motion; what a motion reports at its end is a
+    reading of both wheels (hw_wheels_deg). Where the steps are far apart
+    (calibrated colors: half a second) the speed changes too much in between,
+    and saving 27 ms is not worth it: then both wheels are read.
+    """
+    e = hw_enc
+    now = ticks_ms()
+    i = e[4] = 1 - e[4]
+    if ticks_diff(now, e[3 - i]) > HW_ENC_MAX_MS:
+        return hw_wheels_deg()
+    if i:
+        e[1] = RIGHT_MOTOR_SIGN * mbot2.EM_get_angle("EM2")
+    else:
+        e[0] = mbot2.EM_get_angle("EM1")
+    e[2 + i] = now
+    j = 1 - i
+    e[5 + i] = e[i]
+    e[5 + j] = e[j] + hw_cmd[j] * 0.006 * ticks_diff(now, e[2 + j])  # 6 degrees per second and RPM
+    return e[5], e[6]
+
+
+def hw_wheels_last():
+    """The wheel angles the last call of hw_wheels_deg or hw_wheels_now returned."""
+    return hw_enc[5], hw_enc[6]
 
 
 def hw_power(i):

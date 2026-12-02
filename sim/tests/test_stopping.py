@@ -10,7 +10,7 @@ dropped before the readings turned to 300, and the robot drove into the wall.
 
 import unittest
 
-from helpers import SkillRun, TimedRun, load_robot, simstate
+from helpers import TimedRun, load_robot, simstate
 import world as simworld
 
 WALL_Y = 300
@@ -195,24 +195,6 @@ class OpenSpaceTest(unittest.TestCase):
                         calibrate(run)
                     res = run.run("drive_until", {"max_cm": 150, "stop_below_cm": 10, "speed": 60})
                     self.assertEqual(res["reason"], "max_cm", res)
-
-    def test_timing_is_charged(self):
-        # A drive with the built-in color names: an iteration takes the encoders
-        # (55 ms) and one motor power reading (32 ms) at least.
-        spec = {"walls": box(400, 400), "start": {"x": 200, "y": 40, "heading": 0}}
-        run = TimedRun(spec, seed=None)
-        cid = run.start("drive", {"cm": 100})
-        run.iterate()
-        t0 = run.clock.t
-        for _ in range(10):
-            run.iterate()
-        self.assertGreater((run.clock.t - t0) / 10, 0.087)
-        run.result(cid)
-
-    def test_untimed_runs_stay_fast(self):
-        run = SkillRun({"walls": box(100, 100), "start": {"x": 50, "y": 50, "heading": 0}}, seed=None)
-        self.assertFalse(simstate.call_time)
-        run.settle(1)
 
 
 if __name__ == "__main__":

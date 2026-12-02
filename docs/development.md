@@ -76,7 +76,7 @@ world. It talks real MQTT to the server, so everything above the robot behaves a
 - **Time per vendor call:** by default a fake answers at once and the robot's loop runs at the
   40 Hz it aims for. `--call-time` makes every vendor call take as long as measured on the robot
   (`CALL_MS` in `sim/fakes/simstate.py`, from `docs/measurements.md`): a loop iteration during a
-  drive then takes about 100 ms, with calibrated colors about half a second. Off by default,
+  drive then takes about 65 ms, with calibrated colors about half a second. Off by default,
   because the floor trace then misses the stripes of the line field at the default speed, as it
   must on the real robot (`docs/measurements.md`, "Stopping before an obstacle", open points).
   Tests that depend on the timing use `TimedRun` (`sim/tests/helpers.py`): the same costs on a

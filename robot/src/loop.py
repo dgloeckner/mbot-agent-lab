@@ -1,8 +1,8 @@
 # Main loop: commands, skills, reflexes, events, state, heartbeat watchdog.
 # Nothing in here may block while a motor runs. An iteration aims at LOOP_MS, but
-# during a drive the vendor calls alone take about 100 ms (docs/measurements.md):
-# whatever must be faster than that, the stop before a wall, hangs on the
-# distance readings (guard), not on the iteration.
+# during a drive the vendor calls alone take about 55 ms, with calibrated colors
+# half a second (docs/measurements.md): whatever must be faster than that, the
+# stop before a wall, hangs on the distance readings (guard), not on the iteration.
 
 from compat import ticks_ms, ticks_diff, sleep_ms, mem_free
 from config import ROBOT_ID, WIFI_SSID, WIFI_PASSWORD, BROKER_HOST, BROKER_PORT, BROKER_TLS, BROKER_PASSWORD
@@ -265,7 +265,7 @@ class Robot:
                 suffix, payload = self.inbox.pop(0)
                 self.handle(suffix, payload, now)
 
-        # 2. Advance the active skill. A step reads the wheel encoders (55 ms):
+        # 2. Advance the active skill. A step reads a wheel encoder (27 ms):
         # the distance is read before and after it.
         self.sense.ping()
         k = self.skill

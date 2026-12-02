@@ -80,9 +80,12 @@ connects to the broker and never blocks.
 - **Main loop:** fetch commands without blocking, advance the active skill one step
   (every skill is a state machine), check reflexes, send events on state changes, send the state
   on change and otherwise two to five times per second, watch the server heartbeat. It aims at
-  40 Hz and reaches that while the robot stands. During a drive the vendor calls of one iteration
-  take about 100 ms (motor power 32 ms, wheel encoders 55 ms), with calibrated colors about half a
-  second (RGB of four probes, 110 ms each): `docs/measurements.md`.
+  40 Hz and reaches that while the robot stands. Most vendor calls take 30 ms and more
+  (`docs/measurements.md`), so a drive reads only what it needs: one wheel encoder per iteration
+  (27 ms; the other wheel is carried forward with the speed it is told), one motor's power every
+  120 ms (32 ms), the battery never (33 ms; only while the robot stands, once a minute). That
+  makes about 55 ms of vendor calls per iteration, with calibrated colors about half a second
+  (RGB of four probes, 110 ms each).
 - **Distance several times per iteration:** a distance reading takes 1 ms, so `sense.py` reads
   it between the slow calls (at most once per 25 ms), and the stop for what is ahead is checked
   after every reading: a wall does not wait for the rest of the iteration.
