@@ -1,5 +1,4 @@
 import { agent, busy, chooseModel, conn, copyTeamLink, lastLive, deployed, identifyRobot, prefs, readOnly, renameRobot, renameTeam, robots, session, startRun, stopAll, task, totals, updatePrefs } from '../state'
-import { TaskPicker } from './TaskPicker'
 import { COLOR_HEX, colorName, formatPrices, formatUsage, skillName } from '../format'
 import type { Robot } from '../types'
 import { AutoIcon, LinkIcon, MoonIcon, PlayIcon, StopIcon, SunIcon } from './icons'
@@ -7,6 +6,7 @@ import { InlineEdit } from './InlineEdit'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { api } from '../api'
 import type { Theme } from '../storage'
+import { useDismiss } from './useDismiss'
 
 const AGENT_LABEL = { waiting: 'wartet', thinking: 'denkt nach', acting: 'handelt' } as const
 
@@ -31,7 +31,8 @@ function RobotCard({ r, stale }: { r: Robot; stale: number | null }) {
   const status =
     stale !== null ? `Stand vor ${stale} s` : !r.online ? 'offline' : !r.accepted ? 'falsche Version' : s.tilted ? 'umgekippt' : 'online'
   const near = r.online && s.distance_cm < 15
-  const gauge = Math.max(0, Math.min(1, s.distance_cm / 100))
+  const gauge = r.online ? Math.max(0, Math.min(1, s.distance_cm / 100)) : 0
+  const hex = COLOR_HEX[r.color]
   return (
     <div
       class="robot"
@@ -39,13 +40,12 @@ function RobotCard({ r, stale }: { r: Robot; stale: number | null }) {
       title={stale !== null ? 'Keine Verbindung zum Server: Diese Werte sind alt.' : undefined}
     >
       <div class="robot-name">
+        {hex && <span class="robot-color" style={{ background: hex }} title={`Farbe des Roboters: ${colorName(r.color)}`} />}
         <InlineEdit class="robot-alias" value={r.alias} label="Name des Roboters" maxLength={16} onSave={(v) => renameRobot(r.id, v)} />
-        <span class="robot-id">
-          {r.id}
-          <button class="robot-find" onClick={() => identifyRobot(r.id, r.alias)} disabled={!r.online} title="Lässt den Roboter blinken und piepen">
-            Finden
-          </button>
-        </span>
+        <span class="robot-id">{r.id}</span>
+        <button class="robot-find" onClick={() => identifyRobot(r.id, r.alias)} disabled={!r.online} title="Lässt den Roboter blinken und piepen">
+          Finden
+        </button>
       </div>
       <dl class="robot-facts">
         <div title="Status">
@@ -79,30 +79,59 @@ function RobotCard({ r, stale }: { r: Robot; stale: number | null }) {
   )
 }
 
-/** The language model of the team's next run; a choice if the control room released several. */
-function ModelPick() {
+/**
+ * The language model of the team's next run, attached to "Lauf starten";
+ * a menu with the prices if the control room released several.
+ */
+function ModelMenu() {
   const { selected, options } = session.value!.models
   const a = agent.value
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismiss(open, ref, () => setOpen(false))
   const current = options.find((o) => o.provider === selected)
-  const pending = a.running && a.provider && a.provider !== selected
+  const name = current?.model ?? selected
+  if (options.length < 2) {
+    return (
+      <span class="btn btn-on-band model-current model-fixed" title={current ? `Sprachmodell: ${formatPrices(current.price_in, current.price_out)}` : 'Sprachmodell'}>
+        mit <b>{name}</b>
+      </span>
+    )
+  }
+  // A run keeps its model: a new choice waits for the next run.
+  const still = a.running && a.provider && a.provider !== selected ? a.model : ''
   return (
-    <p class="model-pick">
-      {options.length > 1 ? (
-        <label title="Gilt ab dem nächsten Lauf. Die Preise zeigen, was eine Million Token kostet.">
-          <span>Modell</span>
-          <select value={selected} onChange={(e) => chooseModel(e.currentTarget.value)}>
-            {options.map((o) => (
-              <option key={o.provider} value={o.provider}>
-                {o.model} ({formatPrices(o.price_in, o.price_out)})
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <span title={current ? formatPrices(current.price_in, current.price_out) : undefined}>Modell {current?.model ?? selected}</span>
+    <div class="model-menu" ref={ref}>
+      <button
+        class="btn btn-on-band model-current"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Modell für den nächsten Lauf: ${name}`}
+        title="Modell für den nächsten Lauf wählen"
+        onClick={() => setOpen(!open)}
+      >
+        mit <b>{name}</b>
+        <span class="caret" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div class="task-menu" role="menu">
+          <p class="task-menu-head">Modell für den nächsten Lauf</p>
+          {options.map((o) => (
+            <button
+              key={o.provider}
+              role="menuitemradio"
+              aria-checked={o.provider === selected}
+              class="task-menu-item"
+              onClick={() => (setOpen(false), void chooseModel(o.provider))}
+            >
+              <span>{o.model}</span>
+              <span class="model-price">{formatPrices(o.price_in, o.price_out, false)}</span>
+            </button>
+          ))}
+          <p class="menu-note">Preis für eine Million Token: Eingabe / Ausgabe.{still && ` Der laufende Lauf nutzt noch ${still}.`}</p>
+        </div>
       )}
-      {pending && <span class="model-pending">ab dem nächsten Lauf, jetzt noch {a.model}</span>}
-    </p>
+    </div>
   )
 }
 
@@ -112,19 +141,11 @@ function TeamLinkMenu() {
   const [code, setCode] = useState<{ code: string; expires_at: string } | null>(null)
   const [error, setError] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  useDismiss(open, ref, () => setOpen(false))
   useEffect(() => {
     if (!open) return
     setError(false)
     api.joinCode().then(setCode, () => setError(true))
-    const close = (ev: Event) => {
-      if (ev instanceof KeyboardEvent ? ev.key === 'Escape' : !ref.current?.contains(ev.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
   }, [open])
   const until = code ? new Date(code.expires_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''
   return (
@@ -198,7 +219,7 @@ export function TeamBand() {
       : 'Startet einen neuen Lauf mit eurem aktuellen Prompt.'
   return (
     <header class="band" data-agent={a.running || a.state !== 'waiting' ? a.state : 'off'} data-robots={robots.value.length > 1 ? 'many' : 'one'}>
-      <div class="band-team">
+      <div class="band-bar">
         <h1>
           <InlineEdit value={s.team.name} label="Teamname" maxLength={30} onSave={renameTeam} />
         </h1>
@@ -207,10 +228,45 @@ export function TeamBand() {
           <span class="agent-label" aria-live="polite">
             {a.running ? `Agent ${AGENT_LABEL[a.state]}` : a.state !== 'waiting' ? 'Agent antwortet im Gespräch' : 'Kein Lauf'}
           </span>
-          <Usage />
+          {/* Without a connection the numbers are old: the line says that instead. */}
+          {conn.value === 'live' ? (
+            <Usage />
+          ) : (
+            <span class="conn" role="status" data-lost={conn.value === 'reconnecting' || undefined}>
+              {conn.value === 'connecting' ? 'Verbinde …' : 'Verbindung unterbrochen, verbinde neu …'}
+            </span>
+          )}
         </p>
-        <ModelPick />
-        <TaskPicker />
+        <div class="band-actions">
+          <TeamLinkMenu />
+          <button
+            class="btn btn-ghost-on-band icon-only"
+            title={`Darstellung: ${THEME_LABEL[theme]}`}
+            aria-label={`Darstellung: ${THEME_LABEL[theme]}. Klicken zum Wechseln.`}
+            onClick={() => updatePrefs({ theme: NEXT_THEME[theme] })}
+          >
+            <ThemeIcon />
+          </button>
+          <div class="start-group">
+            <button
+              class="btn btn-on-band"
+              onClick={startRun}
+              disabled={a.running || !s.agent_available || !task.value || readOnly.value || !deployed.value}
+              title={a.running ? 'Ein Lauf läuft schon. Mit Stopp beendet ihr ihn.' : startHint}
+            >
+              <PlayIcon /> Lauf starten
+            </button>
+            <ModelMenu />
+          </div>
+          <button
+            class="btn btn-stop"
+            onClick={stopAll}
+            disabled={busy.value === 'stop'}
+            title={a.running ? 'Hält eure Roboter an und beendet den Lauf.' : 'Hält eure Roboter an.'}
+          >
+            <StopIcon /> Stopp
+          </button>
+        </div>
       </div>
 
       <div class="band-robots">
@@ -219,39 +275,6 @@ export function TeamBand() {
         ) : (
           robots.value.map((r) => <RobotCard key={r.id} r={r} stale={stale} />)
         )}
-      </div>
-
-      <div class="band-actions">
-        {conn.value !== 'live' && (
-          <span class="conn" role="status" data-lost={conn.value === 'reconnecting' || undefined}>
-            {conn.value === 'connecting' ? 'Verbinde …' : 'Verbindung unterbrochen, verbinde neu …'}
-          </span>
-        )}
-        <TeamLinkMenu />
-        <button
-          class="btn btn-ghost-on-band icon-only"
-          title={`Darstellung: ${THEME_LABEL[theme]}`}
-          aria-label={`Darstellung: ${THEME_LABEL[theme]}. Klicken zum Wechseln.`}
-          onClick={() => updatePrefs({ theme: NEXT_THEME[theme] })}
-        >
-          <ThemeIcon />
-        </button>
-        <button
-          class="btn btn-on-band"
-          onClick={startRun}
-          disabled={a.running || !s.agent_available || !task.value || readOnly.value || !deployed.value}
-          title={a.running ? 'Ein Lauf läuft schon. Mit Stopp beendet ihr ihn.' : startHint}
-        >
-          <PlayIcon /> Lauf starten
-        </button>
-        <button
-          class="btn btn-stop"
-          onClick={stopAll}
-          disabled={busy.value === 'stop'}
-          title={a.running ? 'Hält eure Roboter an und beendet den Lauf.' : 'Hält eure Roboter an.'}
-        >
-          <StopIcon /> Stopp
-        </button>
       </div>
     </header>
   )
