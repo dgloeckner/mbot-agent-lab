@@ -214,6 +214,7 @@ export async function init() {
     task: (id) => void onTaskChanged(id),
     tasks: () => void reloadTasks(),
     programs: (id) => void onProgramsChanged(id),
+    notes: () => void reloadNotes(),
     program: (e) => onProgramEvent(e),
     status: (st, at) => {
       conn.value = st
@@ -473,6 +474,17 @@ export async function runTool(name: string, args: Record<string, unknown>): Prom
   } catch (err) {
     fail(err)
     return null
+  }
+}
+
+/** The notes changed on the server (the agent's remember or forget, or another PC of the team). */
+async function reloadNotes() {
+  const id = task.peek()?.id
+  try {
+    const list = await api.notes()
+    if (task.peek()?.id === id) notes.value = list // not the notes of a task the page has left meanwhile
+  } catch {
+    // The next change or a reload of the page shows them.
   }
 }
 

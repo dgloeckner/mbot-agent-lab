@@ -110,6 +110,8 @@ export function connectEvents(on: {
   tasks: () => void
   /** A team tool was saved or deleted (on any PC of the team). */
   programs: (id: string) => void
+  /** A note was added, changed or deleted, by the team (on any PC) or by its agent. */
+  notes: () => void
   /** A step of a running team tool. */
   program: (e: ProgramEvent) => void
 }): { close: () => void; restart: () => void } {
@@ -154,6 +156,7 @@ export function connectEvents(on: {
     listen('task', (d) => on.task(d.task_id ?? ''))
     listen('tasks', () => on.tasks())
     listen('programs', (d) => on.programs(d.id ?? ''))
+    listen('notes', () => on.notes())
     listen('program', (d) => on.program(d))
   }
   // Silence for three keep-alive intervals: the connection is dead even if the browser does not know.
