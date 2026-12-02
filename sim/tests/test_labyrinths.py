@@ -27,7 +27,7 @@ def world(name, x, y, heading, seed=7):
 
 def distance(w, n=15):
     """Median of n readings: the noisy sensor drops out and echoes now and then."""
-    return statistics.median(w.distance_cm() for _ in range(n))
+    return statistics.median(w.echo_cm() for _ in range(n))
 
 
 class LabyrinthWorldTest(unittest.TestCase):

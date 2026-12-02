@@ -73,12 +73,12 @@ class MemoryClient:
 ENTRY = "hw_on_start(main)"
 
 
-def load_robot(world_spec, robot_id="mbot-1", noise=None):
+def load_robot(world_spec, robot_id="mbot-1", noise=None, clock=time.monotonic):
     """Return the bundle namespace with world, config and MemoryClient installed.
 
     noise is a random.Random for realistic sensor noise, None for ideal sensors.
     """
-    simstate.world = World(world_spec, robot_id, noise=noise)
+    simstate.world = World(world_spec, robot_id, clock=clock, noise=noise)
     cfg = types.ModuleType("config")
     cfg.ROBOT_ID = robot_id
     cfg.WIFI_SSID = cfg.WIFI_PASSWORD = "sim"
@@ -95,6 +95,20 @@ def load_robot(world_spec, robot_id="mbot-1", noise=None):
     return ns
 
 
+class VirtualClock:
+    """Simulated time in seconds: it only moves when someone sleeps on it."""
+
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, seconds):
+        if seconds > 0:
+            self.t += seconds
+
+
 def example(name):
     return json.loads((EXAMPLES / name).read_text())
 
@@ -103,6 +117,8 @@ class SkillRun:
     """Runs the real robot script against a world and returns command results."""
 
     def __init__(self, spec, seed=1):
+        simstate.call_time = False
+        simstate.sleep = time.sleep
         self.ns = load_robot(spec, noise=random.Random(seed) if seed is not None else None)
         self.robot = self.ns["Robot"]()
         self.robot.iterate()
@@ -142,3 +158,74 @@ class SkillRun:
                 last_hb = time.monotonic()
             time.sleep(0.01)
         raise AssertionError("%s did not finish within %ss" % (name, timeout))
+
+
+# What one loop iteration costs besides the vendor calls: the script's own
+# Python, MQTT and the display. Not measured on the robot (docs/measurements.md,
+# "Stopping before an obstacle"); assumed.
+LOOP_OVERHEAD_MS = 10
+
+
+class TimedRun(SkillRun):
+    """SkillRun with the robot's real timing, on a virtual clock.
+
+    Every vendor call costs the time measured on the robot (simstate.CALL_MS),
+    so one loop iteration takes as long as there and the sensors are read as
+    rarely as there. The world, the robot script and the test share one
+    VirtualClock: nothing waits for the wall clock, a run is as fast as the
+    CPU allows and repeats exactly for a seed. The loop is paced like
+    Robot.run. SkillRun (no call times, wall clock) remains for tests where
+    the timing does not matter.
+    """
+
+    def __init__(self, spec, seed=1, overhead_ms=LOOP_OVERHEAD_MS):
+        self.clock = clock = VirtualClock()
+        self.overhead = overhead_ms / 1000.0
+        self.ns = ns = load_robot(spec, noise=random.Random(seed) if seed is not None else None, clock=clock)
+        simstate.call_time = True
+        simstate.sleep = clock.sleep
+        ns["ticks_ms"] = lambda: int(clock.t * 1000)
+        ns["ticks_diff"] = lambda a, b: a - b
+        ns["sleep_ms"] = lambda ms: clock.sleep(ms / 1000.0)
+        self.robot = ns["Robot"]()
+        self.iterate()
+        self.client = MemoryClient.instances[-1]
+        self.n = 0
+
+    def iterate(self):
+        """One loop iteration and the rest of LOOP_MS, as in Robot.run."""
+        start = self.clock.t
+        self.robot.iterate()
+        self.clock.sleep(self.overhead)
+        self.clock.sleep(self.ns["LOOP_MS"] / 1000.0 - (self.clock.t - start))
+
+    def settle(self, n=6):
+        for _ in range(n):
+            self.iterate()
+
+    def start(self, name, args):
+        """Send a command without waiting for its result; returns the command ID."""
+        self.n += 1
+        cid = "g-%d" % self.n
+        self.hb()
+        self.client.deliver("lab/mbot-1/cmd", {"id": cid, "name": name, "args": args})
+        return cid
+
+    def result(self, cid, timeout=25, each=None):
+        """Run the loop until the command's result arrives; each() runs after every iteration."""
+        deadline = self.clock.t + timeout
+        last_hb = self.clock.t
+        while self.clock.t < deadline:
+            self.iterate()
+            if each:
+                each()
+            for r in self.client.messages("result"):
+                if r["id"] == cid:
+                    return r
+            if self.clock.t - last_hb > 0.5:
+                self.hb()
+                last_hb = self.clock.t
+        raise AssertionError("%s did not finish within %ss" % (cid, timeout))
+
+    def run(self, name, args, timeout=25):
+        return self.result(self.start(name, args), timeout)
