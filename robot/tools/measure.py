@@ -14,8 +14,9 @@
 # "M " on the serial log; the display shows the prompts and a few numbers.
 # Send the whole log back, also when a station failed ("M ERR ...").
 #
-# The robot DRIVES in the stations drive, dist, turn and block, without any
-# obstacle reflex. Give it the room each prompt asks for.
+# The robot DRIVES in the stations wheels, slow, drive, dist, turn, block,
+# power, ram, near and loop, without any obstacle reflex. Give it the room each
+# prompt asks for.
 #
 # Keep in step with robot/src/hw.py, skills.py and sense.py.
 
@@ -52,7 +53,8 @@ except Exception:
     event = None
 
 # Stations to run, in this order. Shorten the tuple to repeat only some.
-STATIONS = ("info", "rest", "nose", "sonic", "wheels", "slow", "drive", "dist", "turn", "block", "floor", "sound")
+STATIONS = ("info", "rest", "nose", "sonic", "wheels", "near", "loop", "slow", "drive", "dist", "turn", "block",
+            "floor", "sound")
 
 # Stations that start by themselves after three seconds instead of waiting for
 # button A: for runs watched over the serial log (robotupload --monitor).
@@ -253,6 +255,10 @@ def station_info():
         ("battery", cyberpi.get_battery),
         ("button", lambda: cyberpi.controller.is_press("a")),
         ("loudness", lambda: cyberpi.get_loudness("maximum")),
+        ("power_one_motor", lambda: mbot2.EM_get_power("EM1")),
+        # The motor commands of the robot script, with speed 0: the wheels stand.
+        ("drive_speed", lambda: mbot2.drive_speed(0, 0)),
+        ("em_stop", stop),
     )
     ms = {}
     for name, f in calls:
@@ -264,6 +270,54 @@ def station_info():
     out("time loop_reads_rgb ms=%.1f (calibrated: 4 probes RGB)" % (common + 4 * ms["rgb_one_probe"]))
     out("time loop_reads_names ms=%.1f (built-in color names)" % (common + 4 * ms["color_sta_one_probe"]))
     out("time loop_extra_stall ms=%.2f (encoders once more while driving)" % ms["encoders_both"])
+    get_color_check(q, ms["rgb_one_probe"])
+
+
+def hex_rgb(v):
+    """(r, g, b) of what get_color returned: a string like "0xRRGGBB" or an integer."""
+    if isinstance(v, str):
+        v = int(v, 16)
+    return (v >> 16) & 255, (v >> 8) & 255, v & 255
+
+
+def get_color_check(q, three_ms):
+    """One call for the three channels of a probe: quad_rgb_sensor.get_color(ch, index).
+
+    Makeblock documents it ("Returns a hex value ranging from 0x000000 to
+    0xffffff"); the robot script reads the channels in three calls, 110 ms
+    together. Prints every method the firmware has, the time of the call, what
+    it returns, and whether its channels equal get_red/get_green/get_blue read
+    right after it. For comparison it reads the three calls twice: two readings
+    of the same surface differ by the sensor's noise (noise_diff). The robot
+    must stand still, the sensor over one surface.
+    """
+    out("dir quad_rgb_sensor %r" % (dir(q),))
+    try:
+        v = q.get_color("L1", 1)
+    except Exception as e:
+        out("ERR get_color: %s %s" % (type(e).__name__, e))
+        return
+    out("get_color raw=%r type=%s" % (v, type(v).__name__))
+    one_ms = timeit("get_color", lambda: q.get_color("L1", 1))
+    out("time get_color ms=%.2f (get_red + get_green + get_blue: %.2f)" % (one_ms, three_ms))
+    worst = noise = 0
+    for ch in PROBES:
+        for _ in range(3):
+            try:
+                v = q.get_color(ch, 1)
+                three = (q.get_red(ch, 1), q.get_green(ch, 1), q.get_blue(ch, 1))
+                again = (q.get_red(ch, 1), q.get_green(ch, 1), q.get_blue(ch, 1))
+                one = hex_rgb(v)
+            except Exception as e:
+                out("ERR get_color %s raw=%r: %s %s" % (ch, v, type(e).__name__, e))
+                return
+            diff = max([abs(one[i] - three[i]) for i in range(3)])
+            base = max([abs(again[i] - three[i]) for i in range(3)])
+            worst = max(worst, diff)
+            noise = max(noise, base)
+            out("get_color %s raw=%r rgb=%r three_calls=%r max_diff=%d noise_diff=%d" % (ch, v, one, three, diff, base))
+            sleep_ms(GAP_MS)
+    out("get_color worst_diff=%d noise_diff=%d (the same values if worst_diff is no larger than noise_diff)" % (worst, noise))
 
 
 # ---- rest: what the sensors read while nothing happens --------------------------
@@ -338,6 +392,156 @@ def station_sonic():
         if zeros == 60 and i:
             warn("ultrasonic reads 0 only")
         show("median %.1f" % sorted(d)[30])
+
+
+# ---- near: where the ultrasonic sensor goes blind, and how often it measures -------
+
+NEAR_START_CM = 25      # the prompt's distance from the sensor to the wall
+NEAR_END_CM = 3         # the robot stops this far before the wall
+NEAR_RPM = 5            # 1.7 cm/s: many readings per centimetre
+
+
+def changes(read, n):
+    """Read n times back to back: (ms it took, how often the value changed)."""
+    t0 = ticks_us()
+    last = read()
+    k = 0
+    for _ in range(n - 1):
+        v = read()
+        if v != last:
+            k += 1
+            last = v
+    return ticks_diff(ticks_us(), t0) / 1000, k
+
+
+def station_near():
+    """Creep toward a wall and note what the sensor reads at every centimetre.
+
+    A wall 5 cm before the sensor read 300, like free space (2026-11-27). This
+    shows where that begins and what the sensor reads inside. Before and while
+    driving it also reads the sensor back to back and counts how often the
+    value changes: reading faster than the sensor measures gains nothing
+    (SN_DIST_MS in robot/src/sense.py).
+    """
+    if not driving("NEAR: sensor %d cm before a wall, facing it. Drives to %d cm" % (NEAR_START_CM, NEAR_END_CM)):
+        return
+    sonic = lambda: mbuild.ultrasonic2.get(1)
+    ms, k = changes(sonic, 300)
+    out("near still: 300 reads in %.0f ms, value changed %d times (%.1f per s)" % (ms, k, k * 1000 / ms if ms else 0))
+    mbot2.EM_reset_angle("all")
+    sleep_ms(150)
+    way = NEAR_START_CM - NEAR_END_CM
+    bins = {}
+    t0 = ticks_ms()
+    n = k = 0
+    last = None
+    motors(NEAR_RPM, NEAR_RPM)
+    while alive() and ticks_diff(ticks_ms(), t0) < 30000:
+        a, b = wheels()
+        cm = (a + b) / 2 * CM_PER_WHEEL_DEG
+        if cm >= way:
+            break
+        for _ in range(4):  # between two encoder reads (55 ms)
+            d = sonic()
+            n += 1
+            if d != last:
+                k += 1
+                last = d
+            bins.setdefault(int(NEAR_START_CM - cm), []).append(d)
+            sleep_ms(5)
+    took = ticks_diff(ticks_ms(), t0)
+    stop()
+    sleep_ms(400)
+    a, b = wheels()
+    out("near drove %.1f cm in %d ms: %d reads, value changed %d times (%.1f per s)" % (
+        (a + b) / 2 * CM_PER_WHEEL_DEG, took, n, k, k * 1000 / took if took else 0))
+    for cm in range(NEAR_START_CM, NEAR_END_CM - 1, -1):
+        v = bins.get(cm)
+        if v:
+            v.sort()
+            out("near wall_cm=%d n=%d min=%.1f med=%.1f max=%.1f at300=%d below2=%d" % (
+                cm, len(v), v[0], v[len(v) // 2], v[-1], len([x for x in v if x >= 300]), len([x for x in v if x < 2])))
+    out("near: wall_cm counts from the prompt's %d cm; note the real distance at the end (asked: %d cm)" % (NEAR_START_CM, NEAR_END_CM))
+    show("measure sensor to wall, cm")
+    sleep_ms(4000)
+    motors(-20, -20)
+    sleep_ms(1500)
+    stop()
+
+
+# ---- loop: the time between two distance readings while the robot drives ------------
+
+LOOP_RPM = 40
+LOOP_MS = 2500          # per run: 34 cm at 40 RPM
+
+
+def station_loop():
+    """The vendor calls of one loop iteration of the robot script during a drive.
+
+    In the order of robot/src/sense.py (Sense.read) and skills.py (DriveSkill.step),
+    with the distance read between the slow calls as Sense.ping does. Prints the
+    time of an iteration and the gaps between distance readings, with the
+    built-in color names and with RGB (calibrated colors). The robot script adds
+    MQTT, the display and its own Python on top.
+    """
+    q = mbuild.quad_rgb_sensor
+    for mode in ("names", "rgb"):
+        if not driving("LOOP %s: floor, %d cm free ahead" % (mode, 50)):
+            return
+        gaps, iters = [], []
+        last = [ticks_us()]
+
+        def ping():
+            now = ticks_us()
+            if ticks_diff(now, last[0]) < 25000:  # SN_DIST_MS
+                return
+            mbuild.ultrasonic2.get(1)
+            gaps.append(ticks_diff(now, last[0]) / 1000)
+            last[0] = now
+
+        mbot2.EM_reset_angle("all")
+        sleep_ms(150)
+        i = 0
+        t0 = ticks_ms()
+        motors(LOOP_RPM, LOOP_RPM)
+        while alive() and ticks_diff(ticks_ms(), t0) < LOOP_MS:
+            it = ticks_us()
+            ping()
+            cyberpi.get_pitch()
+            cyberpi.get_roll()
+            for p in PROBES:
+                if mode == "names":
+                    q.get_color_sta(p, 1)
+                else:
+                    q.get_red(p, 1)
+                    ping()
+                    q.get_green(p, 1)
+                    ping()
+                    q.get_blue(p, 1)
+                    ping()
+            ping()
+            i = 1 - i
+            mbot2.EM_get_power("EM2" if i else "EM1")
+            ping()
+            q.get_offset_track(1)
+            cyberpi.get_yaw()
+            cyberpi.controller.is_press("a")
+            cyberpi.controller.is_press("b")
+            cyberpi.get_loudness("maximum")
+            ping()
+            wheels()
+            motors(LOOP_RPM, LOOP_RPM)
+            ping()
+            iters.append(ticks_diff(ticks_us(), it) / 1000)
+        stop()
+        if len(iters) > 2 and len(gaps) > 2:
+            out("loop %s iteration_ms %s" % (mode, stats(iters[1:])))
+            out("loop %s distance_gap_ms %s n=%d" % (mode, stats(gaps[1:]), len(gaps) - 1))
+        sleep_ms(500)
+        motors(-LOOP_RPM, -LOOP_RPM)
+        sleep_ms(LOOP_MS)
+        stop()
+        sleep_ms(300)
 
 
 # ---- drive: wheels and pitch while driving free -----------------------------------
@@ -833,6 +1037,7 @@ def station_sound():
 
 
 TABLE = {"info": station_info, "rest": station_rest, "nose": station_nose, "sonic": station_sonic,
+         "near": station_near, "loop": station_loop,
          "wheels": station_wheels, "slow": station_slow, "drive": station_drive, "dist": station_dist, "turn": station_turn,
          "block": station_block, "power": station_power, "ram": station_ram, "floor": station_floor, "sound": station_sound}
 
