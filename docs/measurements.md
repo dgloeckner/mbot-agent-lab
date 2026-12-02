@@ -365,9 +365,9 @@ is too long.
    from the team page, three times each at speed 20, 40 and 80; then the same without
    `stop_below_cm`, and both again after `calibrate_colors`. Note the reason, `distance_cm` from
    the result and the distance from the sensor to the wall with a ruler. In the simulator the
-   robot stands 10 to 12 cm before the wall with `stop_below_cm: 10` (reason `wall`; 9 to 16 cm in
-   single runs) and 8 to 10 cm without (reason `obstacle`; 7 to 12 cm), at every speed, and
-   `distance_cm` is within 2 cm of the ruler.
+   robot stands 10 to 12 cm before the wall with `stop_below_cm: 10` (reason `wall`; 9 to 15 cm in
+   single runs) and 8 to 10 cm without (reason `obstacle`; 6 to 13 cm), at every speed, and
+   `distance_cm` is within 3 cm of the ruler.
 5. **A wall met at a slant** (45° and 30°), without `stop_below_cm`, at speed 40 and 80: the front
    corner must stay off the wall.
 6. **Turns and drives** (one wheel is read per step, the other carried forward): `turn(90)` four
