@@ -37,6 +37,8 @@ SN_PWR_PER_RPM = 0.41   # ... plus this per RPM, forward, backward and in turns
 SN_PWR_OVER = 4         # held when the mean of both motors is this far above it ...
 SN_PWR_OVER_PART = 0.1  # ... plus this share of it (a low battery needs more for the same speed) ...
 SN_HELD_MS = 400        # ... for this long: speeding up needs more for 200 ms
+SN_PWR_LAG_MS = 200     # a motor is judged against the highest speed it was told in the last one to
+                        # two of these: slowing down, wheels and power follow the command late
 
 # Color classification against reference values per probe (calibrate_colors).
 SN_LETTERS = "wkrygb"   # order of the reference values
@@ -169,6 +171,8 @@ class Sense:
         self.pwr = [0, 0]         # per motor: how far its last reading lay above the allowed power
         self.pwr_i = 0            # the motor read last
         self.pwr_n = 0            # readings since the motors started
+        self.top = [0, 0, 0, 0]   # highest speed told, left and right: since top_t, and in the span before
+        self.top_t = 0
         self.held_t = None        # since when the motors need too much
 
     def set_refs(self, refs):
@@ -255,19 +259,34 @@ class Sense:
         the encoders show nothing; the power it needs for that does. Free
         driving needs SN_PWR_BASE + SN_PWR_PER_RPM * speed. Reads one motor per
         call, in turns (a reading is slow), judges each reading against the
-        speed its motor was told then, and takes the mean of both: held when
-        that stays too high for SN_HELD_MS. Every motor stop starts anew.
+        highest speed its motor was told lately, and takes the mean of both:
+        held when that stays too high for SN_HELD_MS. Every motor stop starts
+        anew.
+
+        Lately, not now: before a target the command falls faster than the
+        wheels follow, and a motor still gives what its wheel speed needs.
+        Against the command of the moment every fast drive would look held for
+        most of SN_HELD_MS while it slows down.
         """
         cmd = hw_cmd
+        top = self.top
         if cmd[2] != self.stops or not (cmd[0] or cmd[1]):
             self.stops = cmd[2]
             self.pwr_n = 0
             self.held_t = None
+            top[0] = top[1] = top[2] = top[3] = 0
+            self.top_t = now
             return False
+        if ticks_diff(now, self.top_t) >= SN_PWR_LAG_MS:
+            self.top_t = now
+            top[2], top[3] = top[0], top[1]
+            top[0] = top[1] = 0
+        top[0] = max(top[0], abs(cmd[0]))
+        top[1] = max(top[1], abs(cmd[1]))
         i = self.pwr_i = 1 - self.pwr_i
         p = hw_power(i)
-        # Against the speed at the time of the reading: the other motor's is one look old.
-        free = SN_PWR_BASE + SN_PWR_PER_RPM * abs(cmd[i])
+        # The other motor's reading is one look old.
+        free = SN_PWR_BASE + SN_PWR_PER_RPM * max(top[i], top[i + 2])
         self.pwr[i] = (p if cmd[i] >= 0 else -p) - free - SN_PWR_OVER_PART * free
         self.pwr_n += 1
         if self.pwr_n < 2 or self.pwr[0] + self.pwr[1] <= 2 * SN_PWR_OVER:
