@@ -3,7 +3,7 @@
 #
 # Goal-oriented skills keep the real-time decisions on the robot: the agent
 # says what it wants ("turn until the way is clear", "follow the line to the
-# blue field"), the robot closes the loop with filtered sensors at 40 Hz.
+# blue field"), the robot closes the loop with filtered sensors in its main loop.
 #
 # start(s) and step(s, now) get the filtered sensor snapshot from sense.py.
 # step() returns None while running, or a tuple (ok, reason, data) when done.
@@ -160,7 +160,8 @@ class Motion:
     forward = False
     deg = 0
     stop_color = None
-    armed = False
+    stop_below = None  # drive_until: stop for a wall nearer than this. The loop's guard does it
+    armed = False      # (reflexes.py near_reason), at every distance reading and not only once per step.
     base = ""
 
     def color_hit(self, s):
@@ -248,7 +249,6 @@ class DriveSkill(Motion):
         self.forward = self.direction > 0
         self.speed = _clamp(abs(_num(args, "speed", SK_DEFAULT_SPEED)), 5, SK_MAX_SPEED)
         self.driven = 0
-        self.wall = Confirm(SK_CONFIRM)
 
     def start(self, s):
         self.trace = Trace(s)
@@ -271,8 +271,6 @@ class DriveSkill(Motion):
         v = _clamp(rest * SK_DRIVE_KP, SK_MIN_SPEED, self.speed)
         if rest <= v * 6 * SK_RUNON_S * CM_PER_WHEEL_DEG:  # the run-on at this speed
             return self._end(True, "max_cm" if self.until else "done", s)
-        if self.stop_below is not None and self.forward and self.wall.check(s["distance_cm"] < self.stop_below):
-            return self._end(True, "wall", s)
         if self.color_hit(s):
             return self._end(True, "color", s)
         if ticks_diff(now, self.started) > SK_MAX_MS:

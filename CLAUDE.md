@@ -59,7 +59,10 @@ with approved deviations on top).
   tape bands seen by four probes. Assumed robot geometry in `sim/mbot2.json` (replace with
   measurements). `sim/grid.py` generates `sim/worlds/gitter.json` and `docs/lab/feld/bauplan.svg`;
   never edit those by hand. Tests in `sim/tests/` run the real bundle in-process. Robot behaviour
-  that depends on sensors is tested with noise on.
+  that depends on sensors is tested with noise on. The fakes can charge the time measured per
+  vendor call (`CALL_MS` in `sim/fakes/simstate.py`): behaviour that depends on how fast the robot
+  reacts is tested with `TimedRun` (`sim/tests/helpers.py`, virtual clock), not with `SkillRun`,
+  whose loop runs at an ideal 40 Hz.
 
 ## Robot script constraints
 
@@ -80,7 +83,7 @@ the user chose Nx over Make). Run `npm install` once.
   and personal overrides live in git-ignored `server/.env.local`, which wins over `.env`; Nx
   loads both. Never read or print the values in `.env.local`.
 - `npx nx run sim:run --robots=2 --world=sim/worlds/labyrinth.json`: simulated robots; `--delay-ms=150`
-  delays every packet like the guest Wi-Fi. Challenge worlds: `labyrinth_rechts`, `labyrinth_gestoert`.
+  delays every packet like the guest Wi-Fi, `--call-time` makes vendor calls as slow as on the robot. Challenge worlds: `labyrinth_rechts`, `labyrinth_gestoert`.
 - `npx nx run sim:e2e`: end-to-end smoke test (`sim/e2e/`): builds and starts `labserver` with the
   scripted model, one seeded sim robot, drives join/assign/prompt/start over HTTP. Runs in CI.
 - `npx nx run web:e2e`: browser end-to-end tests (`web/e2e/`, Playwright, Chromium): the same lab as

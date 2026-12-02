@@ -1,5 +1,8 @@
 # Main loop: commands, skills, reflexes, events, state, heartbeat watchdog.
-# Target: 20 to 50 ms per iteration. Nothing in here may block while a motor runs.
+# Nothing in here may block while a motor runs. An iteration aims at LOOP_MS, but
+# during a drive the vendor calls alone take about 100 ms (docs/measurements.md):
+# whatever must be faster than that, the stop before a wall, hangs on the
+# distance readings (guard), not on the iteration.
 
 from compat import ticks_ms, ticks_diff, sleep_ms, mem_free
 from config import ROBOT_ID, WIFI_SSID, WIFI_PASSWORD, BROKER_HOST, BROKER_PORT, BROKER_TLS, BROKER_PASSWORD
@@ -10,7 +13,7 @@ from events import Events, EV_HUSH_MOTION_MS, EV_HUSH_SOUND_MS
 from net import Link
 from skills import MOTION_SKILLS, make_motion_skill
 from calib import CalibrateColorsSkill
-from reflexes import RF_WATCHDOG_MS, reflex_abort_reason, blocked_by, stop_distance
+from reflexes import RF_WATCHDOG_MS, reflex_abort_reason, blocked_by, near_reason, start_refused
 
 SCRIPT_VERSION = "0.1.0"
 PROTOCOL_VERSION = 1
@@ -27,6 +30,7 @@ class Robot:
     def __init__(self):
         self.ui = Ui(ROBOT_ID)
         self.sense = Sense()
+        self.sense.hook = self.guard
         self.events = Events()
         self.link = Link(ROBOT_ID, BROKER_HOST, BROKER_PORT, BROKER_PASSWORD, BROKER_TLS, self.on_message)
         self.inbox = []
@@ -134,12 +138,13 @@ class Robot:
         except (ValueError, TypeError) as e:
             self.reply(cmd_id, False, "error", error=str(e))
             return
-        if skill.forward and self.s["distance_cm"] < stop_distance(skill):
+        if start_refused(skill, self.s):
             self.reply(cmd_id, False, "obstacle", {"distance_cm": self.s["distance_cm"]})
             return
         skill.start(self.s)
         self.skill = skill
         self.skill_cmd_id = cmd_id
+        self.guard()
 
     def end_skill(self, reason, by=None):
         """Abort the running motion skill, if any, with reason; by is what blocked it."""
@@ -151,13 +156,33 @@ class Robot:
 
     def finish_skill(self, result):
         ok, reason, data = result
-        kind, value = self.skill.segment()
-        if value:
-            self.trip_log.append((kind, value))
-        self.reply(self.skill_cmd_id, ok, reason, data)
-        self.events.emit("skill_done" if ok else "skill_aborted", {"skill": self.skill.name, "reason": reason})
+        skill, cmd_id = self.skill, self.skill_cmd_id
         self.skill = None
         self.skill_cmd_id = None
+        kind, value = skill.segment()
+        if value:
+            self.trip_log.append((kind, value))
+        if "distance_cm" in data:
+            # The filtered value is from the way here; report the distance at rest.
+            data["distance_cm"] = self.sense.settle()
+        self.reply(cmd_id, ok, reason, data)
+        self.events.emit("skill_done" if ok else "skill_aborted", {"skill": skill.name, "reason": reason})
+
+    def guard(self):
+        """Stop a forward motion for what is ahead.
+
+        Runs after every distance reading (sense.py calls it several times per
+        iteration, between the slow vendor calls) and once more after the
+        skill's step: a wall cannot wait for the rest of the iteration.
+        """
+        k = self.skill
+        if k is None:
+            return
+        reason = near_reason(k, self.s)
+        if reason == "wall":
+            self.finish_skill(k._end(True, reason, self.s))
+        elif reason:
+            self.end_skill(reason)
 
     # ---- sensing ----------------------------------------------------------
 
@@ -240,13 +265,20 @@ class Robot:
                 suffix, payload = self.inbox.pop(0)
                 self.handle(suffix, payload, now)
 
-        # 2. Advance the active skill.
-        if self.skill is not None:
-            result = self.skill.step(self.s, now)
-            if result is not None:
+        # 2. Advance the active skill. A step reads the wheel encoders (55 ms):
+        # the distance is read before and after it.
+        self.sense.ping()
+        k = self.skill
+        if k is not None:
+            result = k.step(self.s, now)
+            # A step that reads the distance itself (calibrate_colors) may have
+            # been ended by the guard meanwhile.
+            if result is not None and self.skill is k:
                 self.finish_skill(result)
 
         # 3. Reflexes.
+        self.sense.ping()
+        self.guard()
         reason = reflex_abort_reason(self.skill, self.s)
         if reason:
             self.end_skill(reason, blocked_by(self.s) if reason == "blocked" else None)

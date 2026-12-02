@@ -40,8 +40,9 @@ def load(name):
 
 
 # From the first push to the result: the motors need too much for 0.4 s, then the
-# wheels come to rest. With room for a busy machine.
-MAX_BLOCKED_S = 1.0
+# wheels come to rest, then the robot reads the distance at rest for the result
+# (0.15 s). With room for a busy machine.
+MAX_BLOCKED_S = 1.2
 SEEDS = (1, 2, 3)
 PUSH = {}                    # pushes against it: the motors need more
 CLIMB = {"nose_up_deg": 20}  # and climbs it: 21 degrees and more on the real robot

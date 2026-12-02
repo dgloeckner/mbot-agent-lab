@@ -151,18 +151,40 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
   distance as the median of the last 7 valid readings (dropouts below 2 cm ignored; 10 dropouts
   in a row mean the sensor is blind, and the distance reads 0), the floor
   pattern only after 3 equal readings in a row, tilt with hysteresis (on above 45°, off below 30°)
-  and a minimum duration, the nose-up and motor power states as described under "Blocked". Stop
-  conditions must hold for several loop iterations. `state` and
-  `event` carry the same filtered values. The emergency stop distance grows with speed
-  (8 cm + 0.05 cm per RPM).
-- **Obstacles:** the ultrasonic sensor looks forward in a cone of about 30°. Every forward motion
-  (`drive`, `drive_until`, `drive_arc`, `follow_line_until`, the drives of `retrace_path`) ends
-  with `obstacle` once something is nearer than the emergency stop distance, and does not start
-  when it already is; the 2 cm above the original 6 cm keep the front corners off a wall met
-  at a slant down to about 30° (`sim/tests/test_safety.py`). The robot cannot see behind or
+  and a minimum duration, the nose-up and motor power states as described under "Blocked". The
+  stop conditions of the line (`crossing`, `line_lost`) and of `turn_until_clear` must hold for
+  several loop iterations. `state` and `event` carry the same filtered values.
+- **Distance readings:** one loop iteration during a drive takes about 100 ms of vendor calls,
+  with calibrated colors about half a second (`docs/measurements.md`), while a distance reading
+  takes 1 ms. So the robot reads the distance several times per iteration, between the slow calls
+  (at most once per 25 ms), feeds every reading to the median, and checks the stop for what is
+  ahead after each reading, not once per iteration. The battery is read every 10 s.
+- **Obstacles:** the ultrasonic sensor looks forward in a cone of about 30°. A driving robot is
+  nearer than its filtered distance says, and it does not stand the moment it is told to. So the
+  robot counts with the way it still makes: its wheel speed (0.34 cm/s per RPM) times the lag of
+  the filter plus 0.1 s of run-on. The lag is measured, not assumed: the time the last five
+  distance readings span, about 0.2 s during a drive, which makes about 4 cm at 40 RPM and 8 cm
+  at 80 RPM. Every forward motion (`drive`, `drive_until`, `drive_arc`, `follow_line_until`, the
+  drives of `retrace_path`) ends with `obstacle` once the filtered distance minus that way is
+  below 8 cm, so it comes to stand about 8 cm before the obstacle at any speed, and does not
+  start when that already holds for the speed it was asked for; the 2 cm above the original 6 cm
+  keep the front corners off a wall met at a slant down to about 30°
+  (`sim/tests/test_safety.py`). `drive_until` with `stop_below_cm` ends with `wall` by the same
+  rule against `stop_below_cm`: the robot comes to stand at about that distance instead of
+  passing it, and a `drive_until` whose wall is already that near ends at once with `wall` and
+  `driven_cm` 0. A `stop_below_cm` below 8 never ends a motion: `obstacle` comes first.
+  `distance_cm` in a result is read after the robot has stopped, which takes 0.15 s. The robot cannot see behind or
   beside itself: `drive` with negative `cm` is blind, which the agent has to know; turns on the
   spot do not check; a wall grazed at a flatter angle can be touched. `retrace_path` decides its
   moves itself and therefore never drives backwards.
+- **Too near:** the ultrasonic sensor is blind to what is nearer than about 5 cm: a wall there
+  reads 300, like free space. When the filtered distance was below 30 cm and turns to 300 within
+  four readings while the robot drives forward, or within a second after, the wall did not go
+  away: the distance then reads 0, in `state`, events and results, so a forward motion ends with
+  `obstacle` and none starts. It reads the sensor's value again once the sensor sees something,
+  or once the robot turns or backs up; while it backs out of the blind zone the distance can read
+  300 for a moment. A robot that is put down inside the blind zone, or turns into it, has no near
+  reading to go by: it reads 300 and only feels the wall (`blocked`).
 - **Blocked:** what the ultrasonic sensor does not see (too low, nearer than 5 cm, behind or
   beside the robot) the robot can only feel. A motion that is held up ends with `ok:false` and
   `reason:"blocked"`, with the same `data` as any other abort plus `blocked_by`, which names the

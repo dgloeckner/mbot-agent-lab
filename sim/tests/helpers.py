@@ -129,10 +129,14 @@ class SkillRun:
         self.client.deliver("lab/mbot-1/hb", {"team": "t1", "owner": "Test", "name": "Scout", "color": "blue", "agent": "acting"})
 
     def settle(self, n=6):
-        """Let the filters catch up, e.g. after moving the robot by hand."""
+        """Let the filters catch up, e.g. after moving the robot by hand.
+
+        The robot reads the distance at most every 25 ms (SN_DIST_MS): every
+        iteration here brings a new reading.
+        """
         for _ in range(n):
             self.robot.iterate()
-            time.sleep(0.005)
+            time.sleep(0.03)
 
     def place(self, x, y, heading):
         """Put the robot somewhere else, as a teacher would."""
@@ -188,7 +192,7 @@ class TimedRun(SkillRun):
         ns["ticks_diff"] = lambda a, b: a - b
         ns["sleep_ms"] = lambda ms: clock.sleep(ms / 1000.0)
         self.robot = ns["Robot"]()
-        self.iterate()
+        self.settle(8)  # switched on a moment ago: the filters have their readings
         self.client = MemoryClient.instances[-1]
         self.n = 0
 

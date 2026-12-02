@@ -117,7 +117,10 @@ def hw_tilt():
 
 
 def hw_distance_cm():
-    return mbuild.ultrasonic2.get(1)  # VERIFY: index argument, max value when nothing seen
+    """Ultrasonic distance in cm; 300 when nothing is in sight, and also when
+    something is too near (a wall 5 cm before the sensor read 300, 2026-11-27).
+    One call takes about 1 ms."""
+    return mbuild.ultrasonic2.get(1)
 
 
 # Quad RGB sensor: four probes L2, L1, R1, R2 from left to right; L1 and R1 sit
@@ -126,10 +129,38 @@ def hw_distance_cm():
 PROBES = ("L2", "L1", "R1", "R2")
 
 
-def hw_probe_rgb(ch):
-    """(r, g, b) 0..255 of one probe."""
+# One call for all three channels of a probe instead of three (110 ms together,
+# docs/measurements.md). Makeblock documents quad_rgb_sensor.get_color(ch, index):
+# "Returns a hex value ranging from 0x000000 to 0xffffff". VERIFY before setting
+# this to True: the call has never run on the robot. robot/tools/measure.py,
+# station info, prints its time, what it returns (a string like "0xRRGGBB" or an
+# integer; both are handled here) and whether its channels equal
+# get_red/get_green/get_blue. Only if they do may it replace them: the color
+# references of calibrate_colors are made of these values.
+HW_RGB_ONE_CALL = False
+hw_rgb_one = [HW_RGB_ONE_CALL]  # off for good once the call fails
+
+
+def hw_probe_rgb(ch, between=None):
+    """(r, g, b) 0..255 of one probe. One channel takes about 37 ms: between()
+    runs after the first and the second, so the caller can read something fast
+    that must not wait for all three."""
     q = mbuild.quad_rgb_sensor
-    return q.get_red(ch, 1), q.get_green(ch, 1), q.get_blue(ch, 1)
+    if hw_rgb_one[0]:
+        try:
+            v = q.get_color(ch, 1)
+            if isinstance(v, str):
+                v = int(v, 16)
+            return (v >> 16) & 255, (v >> 8) & 255, v & 255
+        except Exception:
+            hw_rgb_one[0] = False
+    r = q.get_red(ch, 1)
+    if between:
+        between()
+    g = q.get_green(ch, 1)
+    if between:
+        between()
+    return r, g, q.get_blue(ch, 1)
 
 
 def hw_probe_name(ch):

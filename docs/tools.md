@@ -9,7 +9,7 @@ same registry to external clients.
 
 Goal-oriented tools keep real-time decisions on the robot: the agent states the goal ("turn until
 the way is clear", "follow the line to blue"), the robot closes the loop with filtered sensors in
-its 40 Hz main loop and reports a structured result. The ultrasonic sensor only looks forward, so
+its main loop and reports a structured result. The ultrasonic sensor only looks forward, so
 the goals are about driving, turning and scanning, not about following walls on the side.
 
 Not offered to agents yet, because the robot does not implement them: `play_melody`,
@@ -74,8 +74,15 @@ takes a color only, no pattern.
   without changing prompts as long as the new robot gets the same name. `all` and `alle` are
   reserved and cannot be robot names.
 - **Obstacles:** every forward motion stops by itself before an obstacle the ultrasonic sensor
-  sees (reason `obstacle`). The sensor looks forward only: `drive` backwards is blind, and the
+  sees (reason `obstacle`) and comes to stand about 8 cm before it, at any speed: a faster robot
+  brakes earlier. `drive_until` with `stop_below_cm` comes to stand at about that distance (reason
+  `wall`); below 8 cm `obstacle` comes first. `distance_cm` in a result is measured after the
+  robot has stopped. The sensor looks forward only: `drive` backwards is blind, and the
   tool description tells the agent so. Details and limits in `docs/protocol.md`, "Rules".
+- **`distance_cm` 0** means too near to measure, or a sensor that sees nothing usable: the sensor
+  is blind to what is nearer than about 5 cm, and the robot does not take a wall it drove up to
+  for free space. Forward motions do not start then (reason `obstacle`); turning or backing up
+  makes the robot believe the sensor again.
 - **Blocked:** an obstacle the sensor does not see (too low, nearer than 5 cm, behind or beside
   the robot) the robot only feels: the motors need clearly more power than their speed asks for,
   or the nose lifts while it drives forward. The motion then ends within a second with

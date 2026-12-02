@@ -10,19 +10,42 @@
 # pattern counts only after it held for SN_FLOOR_STEADY readings in a row.
 # The robot never interprets patterns; it reports them.
 #
+# The distance: a reading costs 1 ms, most other vendor calls 30 ms and more
+# (docs/measurements.md), and one loop iteration during a drive needs several of
+# them. So the distance is not read once per iteration but by ping(), which
+# read() and the loop call between the slow calls: every reading feeds the
+# median, the snapshot of this iteration gets the new value, and the loop's
+# guard runs at once (hook), so stopping for a wall does not wait for the rest
+# of the iteration. The filter also says how old its value is ("distance_lag"),
+# because a robot that drives is nearer than a lagging value says.
+#
 # Held up: what the ultrasonic sensor does not see shows in two ways. The motors
 # need more power than their speed asks for ("held"): the wheels keep turning,
 # the speed control sees to that, but they slip or push. Or the robot climbs
 # with its nose up ("nose_up"). The wheel encoders show neither.
 
-from compat import ticks_ms, ticks_diff
+from compat import ticks_ms, ticks_diff, sleep_ms
 from hw import (hw_distance_cm, hw_probe_rgb, hw_probe_name, hw_line_offset, hw_yaw,
                 hw_tilt, hw_battery, hw_button, hw_loudness, hw_power, hw_cmd, PROBES)
 
 SN_DIST_WINDOW = 7      # median over the last valid distance readings: 4 ghost echoes to fool it
 SN_DIST_MIN = 2         # readings below are dropouts (the sensor reports 0 on errors)
 SN_DIST_MAX = 300       # the sensor's range; nothing in sight reads as this
-SN_DIST_BLIND = 10      # dropouts in a row: blind (too close, unplugged), reads 0. VERIFY: open space reads 300, not 0
+SN_DIST_BLIND = 10      # dropouts in a row: blind (unplugged, no power), reads 0
+SN_DIST_MS = 25         # at most one distance reading per this long. VERIFY: the sensor must have a new
+                        # value that often, or one ghost echo counts twice (docs/measurements.md)
+SN_DIST_LAG_MS = 200    # the filter's lag as long as it has too few readings to measure it ...
+SN_DIST_LAG_MAX = 600   # ... and at most: one long pause between two readings is not the rule
+# Too near: the sensor is blind to what is nearer than about 5 cm and reads 300,
+# like free space. When the median was below SN_NEAR_CM and turns to 300 within
+# SN_NEAR_N readings while the robot drives forward (or within SN_NEAR_MS
+# after), the wall did not go away, it came too near: the distance then reads 0.
+# Both ends are medians, so ghost echoes cannot fake it.
+SN_NEAR_CM = 30         # a wall at 20 cm still read right (where the blind zone begins is not measured),
+                        # and at full speed the median is up to 6 cm behind
+SN_NEAR_N = 4           # the median needs at most this many readings from "near" to 300
+SN_NEAR_MS = 1000       # the robot runs on and its last readings arrive after the motors stopped
+SN_BATTERY_MS = 10000   # the battery is read this often: one reading costs 33 ms and it changes over minutes
 SN_FLOOR_STEADY = 3     # equal floor patterns in a row before the pattern changes
 SN_TILT_ON_DEG = 45     # tilted when pitch or roll goes beyond this ...
 SN_TILT_OFF_DEG = 30    # ... and level again only when both are below this
@@ -155,7 +178,18 @@ class Flip:
 class Sense:
     def __init__(self):
         self.dist_window = []
+        self.dist_times = []      # when each reading in the window was taken
         self.dist_raw = SN_DIST_MAX
+        self.dist = SN_DIST_MAX   # the filtered distance
+        self.lag = SN_DIST_LAG_MS
+        self.since = SN_NEAR_N    # valid readings since the median was last below SN_NEAR_CM
+        self.too_near = False
+        self.fwd_t = None         # when the motors last ran forward; None after a turn or backing up
+        self.ping_t = None        # time of the last distance reading
+        self.hook = None          # called after every distance reading
+        self.last = None          # the snapshot read() returned last
+        self.battery = None
+        self.battery_t = 0
         self.dropouts = 0
         self.refs = None          # per probe: [(letter, feature, rgb)], None = built-in names
         self.floor = Steady(SN_FLOOR_STEADY)
@@ -184,35 +218,102 @@ class Sense:
             out.append([(SN_LETTERS[i], sn_feature(values[i]), values[i]) for i in range(len(SN_LETTERS))])
         self.refs = out
 
+    def rgb(self, p):
+        """RGB of one probe; the distance is read between its three slow calls."""
+        v = hw_probe_rgb(p, self.ping)
+        self.ping()
+        return v
+
     def probe_rgbs(self):
-        return [hw_probe_rgb(p) for p in PROBES]
+        return [self.rgb(p) for p in PROBES]
 
     def raw_pattern(self):
         """Floor pattern from single readings, before the steady filter."""
         if self.refs is None:
             return "".join(SN_FROM_NAME.get(hw_probe_name(p), "?") for p in PROBES)
-        return "".join(sn_classify(hw_probe_rgb(p), self.refs[i]) for i, p in enumerate(PROBES))
+        return "".join(sn_classify(self.rgb(p), self.refs[i]) for i, p in enumerate(PROBES))
 
-    def distance(self, raw):
-        """Median of the last valid readings; single dropouts do not count.
+    def distance(self, raw, now=None):
+        """Feed one reading; returns the filtered distance.
 
+        Median of the last valid readings; single dropouts do not count.
         Many dropouts in a row (also right after the start) mean the sensor
         sees nothing usable: then the distance reads 0, so forward motions
-        stop instead of trusting an old or missing reading.
+        stop instead of trusting an old or missing reading. It also reads 0
+        when a wall came too near to be seen (SN_NEAR_CM above), until the
+        sensor sees something again or the robot turns or backs up.
+
+        self.lag is how far the value is behind, in ms: toward a wall the
+        median is the fourth newest reading, and the next one is one more gap
+        away. That makes the time the last five readings span.
         """
+        if now is None:
+            now = ticks_ms()
         self.dist_raw = raw
+        w, t = self.dist_window, self.dist_times
         if raw >= SN_DIST_MIN:
             self.dropouts = 0
-            self.dist_window.append(min(raw, SN_DIST_MAX))
-            if len(self.dist_window) > SN_DIST_WINDOW:
-                self.dist_window.pop(0)
+            w.append(min(raw, SN_DIST_MAX))
+            t.append(now)
+            if len(w) > SN_DIST_WINDOW:
+                w.pop(0)
+                t.pop(0)
         else:
             self.dropouts += 1
             if self.dropouts >= SN_DIST_BLIND:
-                self.dist_window = []
-        if not self.dist_window:
-            return SN_DIST_MAX if self.dropouts < SN_DIST_BLIND else 0
-        return int(sn_median(self.dist_window))
+                self.dist_window = w = []
+                self.dist_times = t = []
+        self.lag = min(ticks_diff(now, t[-5]), SN_DIST_LAG_MAX) if len(t) > 4 else SN_DIST_LAG_MS
+        if w:
+            d = int(sn_median(w))
+        else:
+            d = SN_DIST_MAX if self.dropouts < SN_DIST_BLIND else 0
+        if hw_cmd[0] > 0 and hw_cmd[1] > 0:
+            self.fwd_t = now
+        elif hw_cmd[0] or hw_cmd[1]:
+            self.fwd_t = None
+            self.too_near = False
+        if 0 < d < SN_NEAR_CM:
+            self.since = 0
+        elif raw >= SN_DIST_MIN and self.since <= SN_NEAR_N:
+            self.since += 1
+        if d < SN_DIST_MAX:
+            self.too_near = False
+        elif (0 < self.since <= SN_NEAR_N and self.fwd_t is not None
+              and ticks_diff(now, self.fwd_t) < SN_NEAR_MS):
+            self.too_near = True
+        self.dist = 0 if self.too_near else d
+        return self.dist
+
+    def ping(self):
+        """Read the distance once more, unless the last reading is younger than SN_DIST_MS.
+
+        Updates the filter and the snapshot read() returned last, then calls
+        the hook. Cheap enough to call after every slow vendor call.
+        """
+        now = ticks_ms()
+        if self.ping_t is not None and ticks_diff(now, self.ping_t) < SN_DIST_MS:
+            return
+        self.ping_t = now
+        self.distance(hw_distance_cm(), now)
+        s = self.last
+        if s is not None:
+            s["distance_cm"] = self.dist
+            s["distance_raw"] = self.dist_raw
+            s["distance_lag"] = self.lag
+        if self.hook:
+            self.hook()
+
+    def settle(self):
+        """The robot stands: wait until the filtered distance is from here, and return it.
+
+        More than half the window is read anew. The motors are off, so this
+        short wait may block.
+        """
+        for _ in range(SN_DIST_WINDOW // 2 + 2):
+            sleep_ms(SN_DIST_MS + 2)  # a little more, so that no ping comes too early and is skipped
+            self.ping()
+        return self.dist
 
     def tilt(self, pitch, roll):
         """Tilt state with hysteresis and a minimum duration."""
@@ -278,7 +379,12 @@ class Sense:
         return ticks_diff(now, self.held_t) >= SN_HELD_MS
 
     def read(self):
+        """The snapshot for one loop iteration. The distance in it stays fresh:
+        ping() updates it in place until the next read()."""
+        if self.ping_t is None:
+            self.settle()  # switched on: a median from the first snapshot on, not one reading
         now = ticks_ms()
+        self.ping()
         pitch, roll = hw_tilt()
         raw = self.raw_pattern()
         self.floor.update(raw)
@@ -287,23 +393,31 @@ class Sense:
         # a line while following it, the outer ones see stripes and fields.
         if floor[0] == floor[3] and floor[0] != "?":
             self.color = SN_NAMES[floor[0]]
-        return {
-            "distance_cm": self.distance(hw_distance_cm()),
+        if self.battery is None or ticks_diff(now, self.battery_t) >= SN_BATTERY_MS:
+            self.battery_t = now
+            self.battery = int(hw_battery())
+        self.ping()
+        held = self.held(now)
+        self.ping()
+        self.last = {
+            "distance_cm": self.dist,
             "distance_raw": self.dist_raw,
+            "distance_lag": self.lag,
             "floor": floor,
             "floor_raw": raw,
             "color": self.color,
             "line": sn_line(floor),
             "line_offset": hw_line_offset(),
             "yaw": int(hw_yaw()),
-            "battery": int(hw_battery()),
+            "battery": self.battery,
             "tilted": self.tilt(pitch, roll),
             "nose_up": self.nose(pitch, hw_cmd[0] != 0 or hw_cmd[1] != 0, now),
-            "held": self.held(now),
+            "held": held,
             "button_a": hw_button("a"),
             "button_b": hw_button("b"),
             "loudness": hw_loudness(),
         }
+        return self.last
 
 
 def sn_line(floor):

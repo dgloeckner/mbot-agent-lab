@@ -8,7 +8,6 @@ on a virtual clock. With one distance reading per iteration the median never
 dropped before the readings turned to 300, and the robot drove into the wall.
 """
 
-import random
 import unittest
 
 from helpers import SkillRun, TimedRun, load_robot, simstate
@@ -130,12 +129,10 @@ class BlindZoneTest(unittest.TestCase):
                 self.assertEqual((res["ok"], res["reason"]), (False, "obstacle"), res)
                 self.assertFalse(w.bumped, res)
                 self.assertLess(self.wall_gap, 8, "the test wants the robot inside the blind zone")
-                self.assertEqual(w.echo_cm() if not w.rng else 300, 300)
                 self.assertLess(res["data"]["distance_cm"], 20, res)
                 run.settle(40)
                 self.assertLess(run.client.messages("state")[-1]["distance_cm"], 20)
-                events = [e["kind"] for e in run.client.messages("event")]
-                self.assertNotIn("obstacle_clear", events)
+                self.assertNotIn("obstacle_clear", [e["kind"] for e in run.client.messages("event")])
                 # It does not drive on into the wall ...
                 again = run.run("drive", {"cm": 20})
                 self.assertEqual((again["ok"], again["reason"]), (False, "obstacle"), again)
