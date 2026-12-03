@@ -557,6 +557,13 @@ func (c *call) colorMotion(ctx context.Context, name string, args map[string]any
 	return out
 }
 
+// notesChanged tells the team's open pages to reload the notes: the agent changed them.
+func (c *call) notesChanged() {
+	if c.r.Hub != nil {
+		c.r.Hub.Signal(c.env.TeamID, live.SignalNotes)
+	}
+}
+
 // pick copies the given arguments, if present, into a command's args.
 func (c *call) pick(keys ...string) map[string]any {
 	out := map[string]any{}
@@ -920,6 +927,7 @@ func builtins() []*tool {
 				}
 				c.r.record(store.Event{Kind: store.EventNoteAdded, Actor: store.ActorAgent, Team: c.env.TeamID, Task: c.env.TaskID, Run: c.env.RunID,
 					Data: map[string]any{"note_id": n.ID, "author": "agent"}})
+				c.notesChanged()
 				return map[string]any{"ok": true, "note_id": n.ID}
 			},
 		},
@@ -936,6 +944,7 @@ func builtins() []*tool {
 				}
 				c.r.record(store.Event{Kind: store.EventNoteDeleted, Actor: store.ActorAgent, Team: c.env.TeamID, Task: c.env.TaskID, Run: c.env.RunID,
 					Data: map[string]any{"note_id": id, "author": "agent"}})
+				c.notesChanged()
 				return map[string]any{"ok": true}
 			},
 		},

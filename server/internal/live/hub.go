@@ -39,7 +39,7 @@ type LogEntry struct {
 	Task string `json:"task_id,omitempty"`
 
 	// Signal is set on notices that are not log entries: they tell the
-	// team's pages to reload (SignalTask, SignalTasks, SignalPrograms). Never
+	// team's pages to reload (SignalTask, SignalTasks, SignalPrograms, SignalNotes). Never
 	// in the backlog. Ref names what changed, e.g. a team tool.
 	Signal string `json:"-"`
 	Ref    string `json:"-"`
@@ -53,6 +53,8 @@ const (
 	SignalTasks = "tasks" // a task was assigned, withdrawn, accepted or closed: reload the task list
 	// SignalPrograms: a team tool was saved or deleted (Ref: its id); reload the list and, if open, the tool.
 	SignalPrograms = "programs"
+	// SignalNotes: a note of the active task was added, changed or deleted, by the team or by its agent; reload the notes.
+	SignalNotes = "notes"
 	// SignalProgram: a step of a running team tool (Payload); the page marks the block.
 	SignalProgram = "program"
 )
