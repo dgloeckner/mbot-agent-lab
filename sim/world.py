@@ -8,6 +8,13 @@ on the top layer. The world knows centimetres only, never what a drawing means.
 The quad RGB sensor has four probes (L2, L1, R1, R2). Each sees a small spot,
 not a point, so at edges its RGB value mixes both sides.
 
+The ultrasonic sensor is blind to what is too near: a surface nearer than
+ultrasonic_blind_cm (mbot2.json) reads as MAX_RANGE_CM, the value for free
+space. Measured on the robot: a wall 5 cm before the sensor reads 300, one at
+20 cm reads right; where between the two the edge lies is assumed. The sensor
+also measures on its own clock: within ultrasonic_period_s (assumed) every read
+returns the same value, a ghost echo or a dropout included.
+
 With noise enabled (spec "noise": true or a random.Random passed in), the
 sensors misbehave like real ones: ultrasonic dropouts (0) and ghost echoes,
 color and line readings that jitter at edges, and gyro twitches on bumps.
@@ -52,6 +59,8 @@ SENSOR_FRONT_CM = GEOMETRY["ultrasonic_front_cm"]  # ultrasonic sensor ahead of 
 # straight ahead: a wall approached at a slant answers from its nearest point.
 SENSOR_BEAM_DEG = GEOMETRY["ultrasonic_beam_deg"]  # full opening angle
 BEAM_RAYS = 7
+SENSOR_BLIND_CM = GEOMETRY["ultrasonic_blind_cm"]  # nearer than this reads as free space
+SENSOR_PERIOD_S = GEOMETRY["ultrasonic_period_s"]  # one measurement per period
 GROUND_FRONT_CM = GEOMETRY["probe_front_cm"]       # quad RGB sensor bar ahead of the axle ("o")
 PROBES = ("L2", "L1", "R1", "R2")
 PROBE_LATERAL_CM = tuple(GEOMETRY["probe_lateral_cm"][p] for p in PROBES)
@@ -95,6 +104,8 @@ class World:
         self.bands = _bands(spec)
         self.stand = bool(spec.get("stand"))
         self.probe_cache = {}
+        self.blind_cm = SENSOR_BLIND_CM
+        self.echo = None         # (period number, value) of the last ultrasonic measurement
         # Color cast and brightness of this robot's sensor, fixed per robot.
         self.tint = (1.0, 1.0, 1.0)
         if self.rng:
@@ -245,7 +256,15 @@ class World:
                 self.y + dist * math.cos(r) - lateral * math.sin(r))
 
     def distance_cm(self):
+        """What the ultrasonic sensor reports: one measurement per period."""
         self.update()
+        n = int(self.t / SENSOR_PERIOD_S) if SENSOR_PERIOD_S > 0 else None
+        if n is None or self.echo is None or self.echo[0] != n:
+            self.echo = (n, self.echo_cm())
+        return self.echo[1]
+
+    def echo_cm(self):
+        """One new measurement, whatever the sensor's clock says."""
         ox, oy = self._ahead(SENSOR_FRONT_CM)
         best = MAX_RANGE_CM
         for i in range(BEAM_RAYS):
@@ -255,6 +274,8 @@ class World:
                 t = _ray_segment(ox, oy, dx, dy, w)
                 if t is not None and t < best:
                     best = t
+        if best < self.blind_cm:
+            best = MAX_RANGE_CM  # too near: the echo is back before the sensor listens
         if self.rng:
             p = self.rng.random()
             if p < 0.04:

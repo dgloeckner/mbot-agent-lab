@@ -149,18 +149,48 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
   distance as the median of the last 7 valid readings (dropouts below 2 cm ignored; 10 dropouts
   in a row mean the sensor is blind, and the distance reads 0), the floor
   pattern only after 3 equal readings in a row, tilt with hysteresis (on above 45°, off below 30°)
-  and a minimum duration, the nose-up and motor power states as described under "Blocked". Stop
-  conditions must hold for several loop iterations. `state` and
-  `event` carry the same filtered values. The emergency stop distance grows with speed
-  (8 cm + 0.05 cm per RPM).
-- **Obstacles:** the ultrasonic sensor looks forward in a cone of about 30°. Every forward motion
-  (`drive`, `drive_until`, `drive_arc`, `follow_line_until`, the drives of `retrace_path`) ends
-  with `obstacle` once something is nearer than the emergency stop distance, and does not start
-  when it already is; the 2 cm above the original 6 cm keep the front corners off a wall met
-  at a slant down to about 30° (`sim/tests/test_safety.py`). The robot cannot see behind or
+  and a minimum duration, the nose-up and motor power states as described under "Blocked". The
+  stop conditions of the line (`crossing`, `line_lost`) and of `turn_until_clear` must hold for
+  several loop iterations. `state` and `event` carry the same filtered values.
+- **Slow readings:** most vendor calls take 30 ms and more (`docs/measurements.md`), so the robot
+  reads only what a decision needs, as often as it needs it. The battery (33 ms) is read at most
+  once a minute and never while a motor runs; `state` carries the last value. The motor power
+  (32 ms per motor) is read every 120 ms, see "Blocked". Of the wheel encoders (27 ms per wheel)
+  a running motion reads one wheel per loop iteration, in turns, and carries the other forward
+  from its last reading with the speed it is told; where iterations are more than 150 ms apart
+  it reads both. What a motion reports at its end (`driven_cm`, `turned_deg`) is a reading of
+  both wheels after they stand. One loop iteration during a drive then takes about 55 ms of
+  vendor calls, with calibrated colors about half a second (RGB of four probes, 110 ms each).
+- **Distance readings:** a distance reading takes 1 ms. The robot reads the distance between the
+  slow calls, also between the three RGB calls of a probe (at most once per 25 ms), feeds every
+  reading to the median, and checks the stop for what is ahead after each reading, not once per
+  iteration.
+- **Obstacles:** the ultrasonic sensor looks forward in a cone of about 30°. A driving robot is
+  nearer than its filtered distance says, and it does not stand the moment it is told to. So the
+  robot counts with the way it still makes: its wheel speed (0.34 cm/s per RPM) times the lag of
+  the filter plus 0.1 s of run-on. The lag is measured, not assumed: the time the last five
+  distance readings span, 0.15 to 0.2 s during a drive, which makes about 4 cm at 40 RPM and
+  8 cm at 80 RPM. Every forward motion (`drive`, `drive_until`, `drive_arc`, `follow_line_until`, the
+  drives of `retrace_path`) ends with `obstacle` once the filtered distance minus that way is
+  below 8 cm, so it comes to stand about 8 cm before the obstacle at any speed, and does not
+  start when that already holds for the speed it was asked for; the 2 cm above the original 6 cm
+  keep the front corners off a wall met at a slant down to about 30°
+  (`sim/tests/test_safety.py`). `drive_until` with `stop_below_cm` ends with `wall` by the same
+  rule against `stop_below_cm`: the robot comes to stand at about that distance instead of
+  passing it, and a `drive_until` whose wall is already that near ends at once with `wall` and
+  `driven_cm` 0. A `stop_below_cm` below 8 never ends a motion: `obstacle` comes first.
+  `distance_cm` in a result is read after the robot has stopped, which takes 0.15 s. The robot cannot see behind or
   beside itself: `drive` with negative `cm` is blind, which the agent has to know; turns on the
   spot do not check; a wall grazed at a flatter angle can be touched. `retrace_path` decides its
   moves itself and therefore never drives backwards.
+- **Too near:** the ultrasonic sensor is blind to what is nearer than about 5 cm: a wall there
+  reads 300, like free space. When the filtered distance was below 30 cm and turns to 300 within
+  four readings while the robot drives forward, or within a second after, the wall did not go
+  away: the distance then reads 0, in `state`, events and results, so a forward motion ends with
+  `obstacle` and none starts. It reads the sensor's value again once the sensor sees something,
+  or once the robot turns or backs up; while it backs out of the blind zone the distance can read
+  300 for a moment. A robot that is put down inside the blind zone, or turns into it, has no near
+  reading to go by: it reads 300 and only feels the wall (`blocked`).
 - **Blocked:** what the ultrasonic sensor does not see (too low, nearer than 5 cm, behind or
   beside the robot) the robot can only feel. A motion that is held up ends with `ok:false` and
   `reason:"blocked"`, with the same `data` as any other abort plus `blocked_by`, which names the
@@ -168,11 +198,12 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
   - **`motor_power`**, in every motion skill, also backwards and when turning: the motors need
     more power than their speed asks for. A held robot's wheels do not stand, the speed control
     keeps them turning and they slip; what rises is the power. Free driving needs
-    3.2 + 0.41 × RPM percent. The robot reads one motor per loop iteration, in turns, and ends
+    3.2 + 0.41 × RPM percent. The robot reads one motor every 120 ms, in turns, and ends
     the motion when the mean of both lies above that by more than 4 plus a tenth of it, for
-    0.4 s. A motor is judged against the highest speed it was told in the last 0.2 to 0.4 s,
-    not against the speed of the moment: while a motion slows down before its target, the
-    wheels and their power follow the command late. Every motor stop starts the check anew.
+    0.4 s: 0.5 to 0.7 s after the robot began to push. A motor is judged against the highest
+    speed it was told in the last 0.2 to 0.4 s, not against the speed of the moment: while a
+    motion slows down before its target, the wheels and their power follow the command late.
+    Every motor stop starts the check anew.
   - **`nose_up`**, in forward motions only (the ones that end with `obstacle`): the pitch (median of
     the last three readings) rises more than 8° above its level at rest for 0.3 s (off again
     below 4°): the robot climbs what

@@ -94,8 +94,15 @@ Colors (`farbe`, `stopp_farbe`) are the robot's color names: `white`, `black`, `
   without changing prompts as long as the new robot gets the same name. `all` and `alle` are
   reserved and cannot be robot names.
 - **Obstacles:** every forward motion stops by itself before an obstacle the ultrasonic sensor
-  sees (reason `obstacle`). The sensor looks forward only: `fahren` backwards is blind, and the
+  sees (reason `obstacle`) and comes to stand about 8 cm before it, at any speed: a faster robot
+  brakes earlier. `fahren_bis` with `stopp_wand_cm` comes to stand at about that distance (reason
+  `wall`); below 8 cm `obstacle` comes first. `distance_cm` in a result is measured after the
+  robot has stopped. The sensor looks forward only: `fahren` backwards is blind, and the
   tool description tells the agent so. Details and limits in `protocol.md`, "Rules".
+- **`distance_cm` 0** means too near to measure, or a sensor that sees nothing usable: the sensor
+  is blind to what is nearer than about 5 cm, and the robot does not take a wall it drove up to
+  for free space. Forward motions do not start then (reason `obstacle`); turning or backing up
+  makes the robot believe the sensor again.
 - **Blocked:** an obstacle the sensor does not see (too low, nearer than 5 cm, behind or beside
   the robot) the robot only feels: the motors need clearly more power than their speed asks for,
   or the nose lifts while it drives forward. The motion then ends within a second with

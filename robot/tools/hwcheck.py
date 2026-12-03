@@ -92,6 +92,9 @@ check("quad.get_color_sta('L2',1)", lambda: q.get_color_sta("L2", 1))
 check("quad.get_color_sta(4,1)", lambda: q.get_color_sta(4, 1))
 check("quad.get_color_sta('L1')", lambda: q.get_color_sta("L1"))
 check("quad.get_red/green/blue('L1',1)", lambda: (q.get_red("L1", 1), q.get_green("L1", 1), q.get_blue("L1", 1)))
+# One call for all three channels: the robot script uses it only once
+# HW_RGB_ONE_CALL in robot/src/hw.py is set (measure.py, station info, says whether it may).
+check("quad.get_color('L1',1)", lambda: q.get_color("L1", 1))
 check("quad.get_offset_track(1)", lambda: q.get_offset_track(1))
 check("quad.get_color_sta('L2',1) depth 10", lambda: nested(10, lambda: q.get_color_sta("L2", 1)))
 check("quad.get_color_sta('L2',1) depth 20", lambda: nested(20, lambda: q.get_color_sta("L2", 1)))

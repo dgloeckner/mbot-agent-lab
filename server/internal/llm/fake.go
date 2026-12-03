@@ -115,6 +115,14 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 			return reply("Ich habe meine Testrunde schon beendet und warte.", "", nil)
 		}
 		if isTeamTool("ein_feld") && isTeamTool("rechts") && isTeamTool("links") && !teamToolUsed {
+			// A robot event alone does not start a run: the older messages
+			// were cut off at it (memory.Trim cuts at a user message), in the
+			// middle of the walk. Turning right now, without knowing what was
+			// last, loses the wall; looking first continues after a turn.
+			if strings.Contains(last.Content, `"von":"Roboter`) && !strings.Contains(last.Content, `"von":"System"`) &&
+				!strings.Contains(last.Content, `"von":"Team"`) {
+				return reply("Ich schaue erst, was vor mir ist.", "read_sensors", map[string]any{})
+			}
 			return reply("Ich folge der rechten Wand, Feld für Feld.", "rechts", map[string]any{})
 		}
 		// Only the team's tools (tool set team_tools): it tries a built-in motion

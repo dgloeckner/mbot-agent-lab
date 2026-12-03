@@ -3,7 +3,7 @@
 #
 # Goal-oriented skills keep the real-time decisions on the robot: the agent
 # says what it wants ("turn until the way is clear", "follow the line to the
-# blue field"), the robot closes the loop with filtered sensors at 40 Hz.
+# blue field"), the robot closes the loop with filtered sensors in its main loop.
 #
 # start(s) and step(s, now) get the filtered sensor snapshot from sense.py.
 # step() returns None while running, or a tuple (ok, reason, data) when done.
@@ -12,7 +12,8 @@
 # probes saw on the way. The robot reports it and never interprets it.
 
 from compat import ticks_ms, ticks_diff, sleep_ms
-from hw import hw_motors, hw_motors_stop, hw_wheels_reset, hw_wheels_deg, CM_PER_WHEEL_DEG, TRACK_CM
+from hw import (hw_motors, hw_motors_stop, hw_wheels_reset, hw_wheels_deg, hw_wheels_now, hw_wheels_last,
+                CM_PER_WHEEL_DEG, TRACK_CM)
 from sense import Steady, SN_FLOOR_STEADY, SN_FROM_NAME
 
 SK_DEFAULT_SPEED = 40      # RPM
@@ -74,8 +75,10 @@ def _halt():
         last = now
 
 
-def _driven_cm():
-    left, right = hw_wheels_deg()
+def _driven_cm(wheels=hw_wheels_deg):
+    """The way driven since the wheel reset. Reads both wheels (55 ms); the steps
+    of a running motion pass hw_wheels_now, which reads one (see there)."""
+    left, right = wheels()
     return (left + right) / 2 * CM_PER_WHEEL_DEG
 
 
@@ -160,7 +163,8 @@ class Motion:
     forward = False
     deg = 0
     stop_color = None
-    armed = False
+    stop_below = None  # drive_until: stop for a wall nearer than this. The loop's guard does it
+    armed = False      # (reflexes.py near_reason), at every distance reading and not only once per step.
     base = ""
 
     def color_hit(self, s):
@@ -197,14 +201,15 @@ class Motion:
     def abort(self, reason, s):
         return self._end(False, reason, s)
 
-    def turned(self):
+    def turned(self, wheels=hw_wheels_deg):
         """Rotation in degrees since the wheel reset, positive right.
 
         On the spot and on a curve the body turns by (left - right) wheel
         travel over the track width. The gyro lags and sees nothing on a
         stand; the encoders count what the wheels did. Slip is not seen.
+        Reads both wheels; a running motion passes hw_wheels_now.
         """
-        left, right = hw_wheels_deg()
+        left, right = wheels()
         self.deg = (left - right) * SK_DEG_PER_WHEEL
         return self.deg
 
@@ -214,7 +219,7 @@ class Motion:
         Slows down over the last degrees and stops early by the run-on
         expected at the speed it turns with, so it comes to rest on target.
         """
-        rest = target - self.turned()
+        rest = target - self.turned(hw_wheels_now)
         v = _clamp(abs(rest), SK_MIN_SPEED, speed)
         if abs(rest) <= v * SK_TURN_RUNON:
             hw_motors_stop()
@@ -248,7 +253,6 @@ class DriveSkill(Motion):
         self.forward = self.direction > 0
         self.speed = _clamp(abs(_num(args, "speed", SK_DEFAULT_SPEED)), 5, SK_MAX_SPEED)
         self.driven = 0
-        self.wall = Confirm(SK_CONFIRM)
 
     def start(self, s):
         self.trace = Trace(s)
@@ -265,14 +269,12 @@ class DriveSkill(Motion):
         return ok, reason, self.trace.data(data)
 
     def step(self, s, now):
-        self.driven = abs(_driven_cm())
+        self.driven = abs(_driven_cm(hw_wheels_now))
         self.trace.update(s, self.driven)
         rest = self.target - self.driven
         v = _clamp(rest * SK_DRIVE_KP, SK_MIN_SPEED, self.speed)
         if rest <= v * 6 * SK_RUNON_S * CM_PER_WHEEL_DEG:  # the run-on at this speed
             return self._end(True, "max_cm" if self.until else "done", s)
-        if self.stop_below is not None and self.forward and self.wall.check(s["distance_cm"] < self.stop_below):
-            return self._end(True, "wall", s)
         if self.color_hit(s):
             return self._end(True, "color", s)
         if ticks_diff(now, self.started) > SK_MAX_MS:
@@ -397,7 +399,7 @@ class ScanSkill(Motion):
         return ok, reason, data
 
     def step(self, s, now):
-        heading = self.turned()
+        heading = self.turned(hw_wheels_now)
         if ticks_diff(now, self.started) > SK_MAX_MS:
             return self._end(False, "timeout", s)
         if self.phase == "to_start":
@@ -448,7 +450,7 @@ class FollowLineSkill(DriveSkill):
         self.offset = 0
 
     def step(self, s, now):
-        self.driven = abs(_driven_cm())
+        self.driven = abs(_driven_cm(hw_wheels_now))
         self.trace.update(s, self.driven)
         if self.color_hit(s):
             return self._end(True, "color", s)
@@ -609,13 +611,13 @@ class ArcSkill(TurnSkill):
 
     def there(self):
         """Stop early by the expected run-on; no slowing down on a curve."""
-        if (self.target - self.turned()) * self.direction > self.runon:
+        if (self.target - self.turned(hw_wheels_now)) * self.direction > self.runon:
             return False
         hw_motors_stop()
         return True
 
     def pos(self):
-        return abs(_driven_cm())
+        return abs(_driven_cm(hw_wheels_last))  # there() and _end have just read the wheels
 
     def segment(self):
         return ("drive", 0)  # _end logs the arc
