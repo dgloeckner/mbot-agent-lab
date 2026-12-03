@@ -24,11 +24,12 @@ import {
   updatePrefs,
 } from '../state'
 import { lazyComponent } from '../lazy'
+import { TaskPicker } from './TaskPicker'
 
 const Preview = lazyComponent(() => import('./Preview'))
 const ToolEditor = lazyComponent(() => import('./ToolEditor'))
 
-/** The head of the left pane switches between the prompt and the tool editor. */
+/** Switches the left pane between the prompt and the tool editor; both belong to the task beside it. */
 function ViewSwitch() {
   return (
     <div class="view-switch" role="tablist" aria-label="Linker Bereich">
@@ -125,7 +126,10 @@ export function PromptPane() {
   const tool = leftView.value === 'tool'
   return (
     <section class="pane prompt-pane" aria-label={tool ? 'Werkzeug bauen' : 'Prompt'}>
-      <ViewSwitch />
+      <div class="pane-top">
+        <TaskPicker />
+        <ViewSwitch />
+      </div>
       {tool && (
         <div class="pane-body">
           <ToolEditor />

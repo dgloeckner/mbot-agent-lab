@@ -56,6 +56,7 @@ it('formats model prices', () => {
   expect(formatPrices(0.1, 0.5)).toBe('0,1 / 0,5 € pro Mio. Token')
   expect(formatPrices(4, 20)).toBe('4 / 20 € pro Mio. Token')
   expect(formatPrices(0, 0)).toBe('ohne Kosten')
+  expect(formatPrices(2, 10, false)).toBe('2 / 10 €')
   expect(formatUsage(67_476, 109_800)).toBe('67.476 Token, 10,98 ct')
 })
 

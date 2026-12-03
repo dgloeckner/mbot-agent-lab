@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { accepting, agent, switchTask, task, tasks } from '../state'
 import { pickerLists } from '../taskview'
+import { useDismiss } from './useDismiss'
 
-/** The active task in the team band, with a menu to switch tasks and accept new ones. */
+/** The active task in the head of the left pane, with a menu to switch tasks and accept new ones. */
 export function TaskPicker() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -10,18 +11,7 @@ export function TaskPicker() {
   const running = agent.value.running
   const t = task.value
 
-  useEffect(() => {
-    if (!open) return
-    const close = (ev: Event) => {
-      if (ev instanceof KeyboardEvent ? ev.key === 'Escape' : !ref.current?.contains(ev.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [open])
+  useDismiss(open, ref, () => setOpen(false))
 
   return (
     <div class="task-picker" ref={ref}>
