@@ -121,7 +121,7 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 			// last, loses the wall; looking first continues after a turn.
 			if strings.Contains(last.Content, `"von":"Roboter`) && !strings.Contains(last.Content, `"von":"System"`) &&
 				!strings.Contains(last.Content, `"von":"Team"`) {
-				return reply("Ich schaue erst, was vor mir ist.", "read_sensors", map[string]any{})
+				return reply("Ich schaue erst, was vor mir ist.", "sensoren_lesen", map[string]any{})
 			}
 			return reply("Ich folge der rechten Wand, Feld für Feld.", "rechts", map[string]any{})
 		}

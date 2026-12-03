@@ -59,8 +59,8 @@ func TestFakeTriesAnUnofferedToolOnce(t *testing.T) {
 // second one would face it backwards. It looks first and goes on from there.
 func TestFakeKeepsItsPlaceWhenTheHistoryIsCutAtARobotEvent(t *testing.T) {
 	tools := []llm.Tool{
-		{Name: "read_sensors", Parameters: []byte(`{}`)},
-		{Name: "finish", Parameters: []byte(`{}`)},
+		{Name: "sensoren_lesen", Parameters: []byte(`{}`)},
+		{Name: "beenden", Parameters: []byte(`{}`)},
 	}
 	for _, name := range []string{"ein_feld", "rechts", "links"} {
 		tools = append(tools, llm.Tool{Name: name, Description: "x " + agent.TeamToolNote, Parameters: []byte(`{}`)})
@@ -83,11 +83,11 @@ func TestFakeKeepsItsPlaceWhenTheHistoryIsCutAtARobotEvent(t *testing.T) {
 	// Cut off at an event: look ahead, then decide as after any turn.
 	cut := []llm.Message{sys, {Role: llm.RoleUser, Content: "(Ältere Nachrichten dieses Laufs sind ausgelassen.)\n\nPosteingang (älteste zuerst):\n" +
 		`{"von":"Roboter rot","vor_s":0,"art":"obstacle_near","daten":{"distance_cm":14}}`}}
-	if got := call(cut); got != "read_sensors" {
-		t.Fatalf("after the cut = %s, want read_sensors", got)
+	if got := call(cut); got != "sensoren_lesen" {
+		t.Fatalf("after the cut = %s, want sensoren_lesen", got)
 	}
-	wall := append(cut, llm.Message{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{{ID: "a", Type: "function", Function: llm.FunctionCall{Name: "read_sensors", Arguments: "{}"}}}},
-		llm.Message{Role: llm.RoleTool, Name: "read_sensors", ToolCallID: "a", Content: `{"distance_cm":15}`})
+	wall := append(cut, llm.Message{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{{ID: "a", Type: "function", Function: llm.FunctionCall{Name: "sensoren_lesen", Arguments: "{}"}}}},
+		llm.Message{Role: llm.RoleTool, Name: "sensoren_lesen", ToolCallID: "a", Content: `{"distance_cm":15}`})
 	if got := call(wall); got != "links" {
 		t.Errorf("wall ahead = %s, want links", got)
 	}
