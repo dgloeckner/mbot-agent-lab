@@ -416,12 +416,14 @@ class FilterTest(unittest.TestCase):
                         self.assertLess(longest, ms / 2)
 
     def test_held_while_slowing_down_still_counts(self):
-        # Pushing against something in the last centimetres: flagged, a little later.
+        # Pushing against something in the last centimetres: flagged, a little later
+        # (the lag window, then fresh readings of both motors, one every SN_PWR_MS).
         self.stop()
         self.held((80, 80), (0, 0), 500)
         held = self.held((40, 40), (11, 11), 1200)
         self.assertTrue(held[-1])
-        self.assertLess(held.index(True) * self.STEP_MS, self.ns["SN_HELD_MS"] + 2 * self.ns["SN_PWR_LAG_MS"] + 100)
+        late = self.ns["SN_HELD_MS"] + 2 * self.ns["SN_PWR_LAG_MS"] + 2 * self.ns["SN_PWR_MS"]
+        self.assertLess(held.index(True) * self.STEP_MS, late)
 
     def test_held_starts_anew_after_every_stop(self):
         self.assertFalse(any(self.held((40, 40), (10, 10), 350)))
