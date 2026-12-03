@@ -11,7 +11,7 @@ import (
 // Fake is a scripted stand-in for a language model. It explores with the real
 // tools (read sensors, drive to the next wall, turn, repeat) and finishes after
 // a few moves, so the agent runtime can be developed and demonstrated without
-// an API key or network. It ignores the team prompt. Without the finish tool
+// an API key or network. It ignores the team prompt. Without the beenden tool
 // it is in a conversation (no run active): it answers in text, reads the
 // sensors or writes a note, and never moves a robot.
 type Fake struct {
@@ -60,7 +60,7 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 			assistantSeen = true
 			for _, tc := range m.ToolCalls {
 				teamToolUsed = teamToolUsed || isTeamTool(tc.Function.Name)
-				if tc.Function.Name == "drive_until" || tc.Function.Name == "turn" || tc.Function.Name == "turn_until_clear" {
+				if tc.Function.Name == "fahren_bis" || tc.Function.Name == "drehen" || tc.Function.Name == "drehen_bis_frei" {
 					moves++
 				}
 			}
@@ -100,7 +100,7 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 		return Response{Message: msg, Usage: Usage{PromptTokens: in + 300, CompletionTokens: len(text)/4 + 20}}, nil
 	}
 
-	if _, run := has["finish"]; !run {
+	if _, run := has["beenden"]; !run {
 		return f.converse(req, lastTool, lastResult, reply)
 	}
 
@@ -109,7 +109,7 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 	if last.Role == RoleUser && (!assistantSeen || strings.Contains(last.Content, `"von":"Team"`)) {
 		lower := strings.ToLower(last.Content)
 		if strings.Contains(lower, "stopp") || strings.Contains(lower, "halt") {
-			return reply("Verstanden, ich halte an.", "stop", map[string]any{})
+			return reply("Verstanden, ich halte an.", "anhalten", map[string]any{})
 		}
 		if moves >= fakeMaxMoves {
 			return reply("Ich habe meine Testrunde schon beendet und warte.", "", nil)
@@ -119,15 +119,15 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 		}
 		// Only the team's tools (tool set team_tools): it tries a built-in motion
 		// tool once anyway and learns from the answer that it does not exist.
-		if _, ok := has["drive_until"]; len(teamTools) > 0 && !ok && moves == 0 && !teamToolUsed {
+		if _, ok := has["fahren_bis"]; len(teamTools) > 0 && !ok && moves == 0 && !teamToolUsed {
 			force = true
-			return reply("Ich fahre erst einmal bis zur Wand.", "drive_until", map[string]any{"max_cm": 120})
+			return reply("Ich fahre erst einmal bis zur Wand.", "fahren_bis", map[string]any{"hoechstens_cm": 120})
 		}
 		// A tool the team built comes first: that is what the team deployed it for.
 		if len(teamTools) > 0 && !teamToolUsed {
 			return reply("Ich nutze euer Werkzeug "+teamTools[0]+".", teamTools[0], map[string]any{})
 		}
-		return reply("Ich bin das Testmodell. Ich schaue mich zuerst um.", "read_sensors", map[string]any{})
+		return reply("Ich bin das Testmodell. Ich schaue mich zuerst um.", "sensoren_lesen", map[string]any{})
 	}
 	// The small cut: with team tools for one cell and for turning, the model
 	// follows the right-hand wall cell by cell, reading the sensors before
@@ -136,12 +136,12 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 		switch lastTool {
 		case "", "ein_feld":
 			if strings.Contains(lastResult, `"value":"blue"`) {
-				return reply("Ich stehe auf Blau.", "finish", map[string]any{"report": "Ich bin Feld für Feld an der rechten Wand entlang bis zum blauen Feld gefahren."})
+				return reply("Ich stehe auf Blau.", "beenden", map[string]any{"bericht": "Ich bin Feld für Feld an der rechten Wand entlang bis zum blauen Feld gefahren."})
 			}
 			return reply("Ich schaue nach rechts.", "rechts", map[string]any{})
 		case "rechts", "links":
-			return reply("Ist hier frei?", "read_sensors", map[string]any{})
-		case "read_sensors":
+			return reply("Ist hier frei?", "sensoren_lesen", map[string]any{})
+		case "sensoren_lesen":
 			var st struct {
 				Distance float64 `json:"distance_cm"`
 			}
@@ -170,12 +170,12 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 		if tr.End != "done" && tr.At != "" {
 			report += ", Halt bei " + tr.At
 		}
-		return reply("Euer Werkzeug ist fertig.", "finish", map[string]any{"report": report + "."})
+		return reply("Euer Werkzeug ist fertig.", "beenden", map[string]any{"bericht": report + "."})
 	}
 
 	if moves >= fakeMaxMoves {
-		return reply("Genug erkundet.", "finish", map[string]any{
-			"report": fmt.Sprintf("Testlauf: %d Bewegungen. Ich bin bis zur nächsten Wand gefahren und habe mich gedreht.", moves),
+		return reply("Genug erkundet.", "beenden", map[string]any{
+			"bericht": fmt.Sprintf("Testlauf: %d Bewegungen. Ich bin bis zur nächsten Wand gefahren und habe mich gedreht.", moves),
 		})
 	}
 	var res struct {
@@ -186,17 +186,17 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 	}
 	_ = json.Unmarshal([]byte(lastResult), &res)
 	switch lastTool {
-	case "drive_until":
+	case "fahren_bis":
 		if res.Reason == "color" && res.Color != "" && res.Color != "white" {
-			return reply("Da ist eine Farbe: "+res.Color+".", "finish", map[string]any{"report": "Ich habe das Feld " + res.Color + " gefunden."})
+			return reply("Da ist eine Farbe: "+res.Color+".", "beenden", map[string]any{"bericht": "Ich habe das Feld " + res.Color + " gefunden."})
 		}
-		if _, ok := has["turn_until_clear"]; ok {
-			return reply("Wand oder Ende der Strecke. Ich drehe mich, bis der Weg frei ist.", "turn_until_clear", map[string]any{"direction": "right", "min_cm": 40})
+		if _, ok := has["drehen_bis_frei"]; ok {
+			return reply("Wand oder Ende der Strecke. Ich drehe mich, bis der Weg frei ist.", "drehen_bis_frei", map[string]any{"richtung": "rechts", "min_frei_cm": 40})
 		}
-		return reply("Wand oder Ende der Strecke. Ich drehe mich.", "turn", map[string]any{"degrees": 90})
-	case "turn", "turn_until_clear", "read_sensors":
-		return reply("Ich fahre, bis eine Wand kommt.", "drive_until", map[string]any{"max_cm": 120, "stop_below_cm": 15, "stop_on_color": "blue"})
-	case "stop":
+		return reply("Wand oder Ende der Strecke. Ich drehe mich.", "drehen", map[string]any{"grad": 90})
+	case "drehen", "drehen_bis_frei", "sensoren_lesen":
+		return reply("Ich fahre, bis eine Wand kommt.", "fahren_bis", map[string]any{"hoechstens_cm": 120, "stopp_wand_cm": 15, "stopp_farbe": "blue"})
+	case "anhalten":
 		return reply("Ich stehe und warte auf eure Nachricht.", "", nil)
 	default:
 		return reply("Ich warte.", "", nil)
@@ -204,12 +204,12 @@ func (f Fake) Chat(ctx context.Context, req Request) (Response, error) {
 }
 
 // converse answers a team message in a conversation. It only ever calls
-// read_sensors or remember.
+// sensoren_lesen or merken.
 func (f Fake) converse(req Request, lastTool, lastResult string, reply func(string, string, map[string]any) (Response, error)) (Response, error) {
 	last := req.Messages[len(req.Messages)-1]
 	if last.Role == RoleTool {
 		switch lastTool {
-		case "read_sensors":
+		case "sensoren_lesen":
 			var st struct {
 				Distance float64 `json:"distance_cm"`
 				Battery  float64 `json:"battery"`
@@ -220,7 +220,7 @@ func (f Fake) converse(req Request, lastTool, lastResult string, reply func(stri
 				return reply("Ich konnte die Sensoren nicht lesen: "+st.Error, "", nil)
 			}
 			return reply(fmt.Sprintf("Vorne ist %.0f cm Platz, der Akku hat %.0f %%.", st.Distance, st.Battery), "", nil)
-		case "remember":
+		case "merken":
 			return reply("Gemerkt. Die Notiz sehe ich auch im nächsten Lauf.", "", nil)
 		}
 		return reply("Das ging nicht. Im Gespräch kann ich nur Sensoren lesen und Notizen anlegen.", "", nil)
@@ -229,12 +229,12 @@ func (f Fake) converse(req Request, lastTool, lastResult string, reply func(stri
 	lower := strings.ToLower(question)
 	switch {
 	case strings.Contains(lower, "merk"):
-		return reply("", "remember", map[string]any{"text": clampText(question, 200)})
+		return reply("", "merken", map[string]any{"text": clampText(question, 200)})
 	case strings.Contains(lower, "abstand") || strings.Contains(lower, "wand") || strings.Contains(lower, "sensor") || strings.Contains(lower, "akku"):
-		return reply("", "read_sensors", map[string]any{})
+		return reply("", "sensoren_lesen", map[string]any{})
 	}
 	return reply("Ich bin das Testmodell im Gespräch. Gerade läuft kein Lauf, deshalb bewege ich keinen Roboter. "+
-		"Im nächsten Lauf würde ich mich mit read_sensors umsehen und mit drive_until bis zur nächsten Wand fahren.", "", nil)
+		"Im nächsten Lauf würde ich mich mit sensoren_lesen umsehen und mit fahren_bis bis zur nächsten Wand fahren.", "", nil)
 }
 
 // lastTeamText returns the text of the newest inbox line from the team.

@@ -55,6 +55,7 @@ and goes here, not into `CLAUDE.md`. How the system works today: `architecture.m
 | Claude | second provider (`kind: anthropic`) on the official Anthropic Go SDK | approved deviation, an exception to "no SDK for the language model"; Mistral stays the default |
 | Model client | otherwise a lean HTTP client, no SDK | keeps providers interchangeable |
 | MCP | optional second door onto the same tool registry | for external clients such as Open WebUI |
+| Tool and parameter names | agent tools and their parameters are German, ASCII only (`fahren`, `fahren_bis`, `merken`, `grad`, `hoechstens_cm`); speed is the word `tempo` (`langsam`, `normal`, `schnell`), not a number; the robot protocol keeps its English command and event names and its result fields; `play_melody`, `gesture` and the emotion of `say` are gone, the robot cannot do them | approved deviation: students and agents read the same names in the prompt, the console and the blocks; the breaking change needs no migration |
 
 ## Teams and lab
 
@@ -99,14 +100,14 @@ them: `lab/werkzeuge.md`.
 | By hand is a property of the tool | the registry flags which built-in tools a person or a team tool may use; a new tool is agent-only until flagged; console, blocks and interpreter read the registry and keep no tool list | one place decides, nothing drifts |
 | Console | the "Werkzeuge" tab is the console; by-hand calls appear in the protocol as "Ihr" | no new tab; the team sees its own actions next to the agent's |
 | The browser never runs anything | it shows and sends states; the server checks every rule | rules hold for every PC and every client |
-| Error rule | a tool that ends normally (its reason is a normal end in the registry) lets the team tool go on; an unexpected end is handled only by an `if` on the result that names that reason or has an `else`; a loop condition never handles one; otherwise the team tool ends `aborted` | a failed `turn` must not disappear inside `wiederhole bis` |
-| Last result | display and sound tools (`set_leds`, `show_text`, `play_sound`, `identify`) do not replace the "last result" | a light between a drive and its `wenn` must not change what the `wenn` tests |
+| Error rule | a tool that ends normally (its reason is a normal end in the registry) lets the team tool go on; an unexpected end is handled only by an `if` on the result that names that reason or has an `else`; a loop condition never handles one; otherwise the team tool ends `aborted` | a failed `drehen` must not disappear inside `wiederhole bis` |
+| Last result | display and sound tools (`licht`, `text_anzeigen`, `ton_abspielen`, `blinken`) do not replace the "last result" | a light between a drive and its `wenn` must not change what the `wenn` tests |
 | `gib zurück` | the return block is part of the first version: a team shapes what its tool reports | the agent reads what the team chose to tell it |
-| Agent tool set | "the agent may only use the team's own tools" is an option of the task (`agent_tools`: `all` or `team_tools`), fixed when the task is published, not a lab-wide switch; with `team_tools` the agent keeps `read_sensors`, `say`, `finish`, `tell_team`, `remember` and `forget`, which move no robot | all teams in a challenge play by the same rule; what moves a robot is the team's |
+| Agent tool set | "the agent may only use the team's own tools" is an option of the task (`agent_tools`: `all` or `team_tools`), fixed when the task is published, not a lab-wide switch; with `team_tools` the agent keeps `sensoren_lesen`, `nachricht_an_agenten`, `beenden`, `team_nachricht`, `merken` and `vergessen`, which move no robot | all teams in a challenge play by the same rule; what moves a robot is the team's |
 | Sensor conditions | a sensor condition waits for a robot `state` newer than the last result before it compares | a reading from before the last motion is never used |
 | Storage of by-hand work | by-hand calls and runs of team tools are stored under a `runs` row of kind `manual` of the pair; no tokens, no cost | the protocol of a task stays in one place |
 | Tests in the browser | browser end-to-end tests (Playwright, `web:e2e`) run in CI next to `sim:e2e` | pages are checked the way teams use them |
-| Unmerged tools stack | the branches `claude/tools-0-memory` … `claude/tools-6-leds` (`ask_human`, `led_effect`, moods for `say`) are not a prerequisite; a tool that lands later needs only its by-hand flag, its normal ends and one line of block text | blocks and console come from the registry |
+| Unmerged tools stack | the branches `claude/tools-0-memory` … `claude/tools-6-leds` (`ask_human`, `led_effect`, moods for `nachricht_an_agenten`) are not a prerequisite; a tool that lands later needs only its by-hand flag, its normal ends and one line of block text | blocks and console come from the registry |
 | Unchanged | a robot belongs to exactly one team; emergency stop, limits and reflexes hold for team tools as for the agent; robot, server and control room know nothing about a grid; lab PCs need a browser only and load nothing from other hosts; with several robots a robot tool takes `robot` | the platform rules stay as they are |
 
 ## Documentation

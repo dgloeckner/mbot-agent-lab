@@ -46,7 +46,7 @@ test('deploy from the tool editor, change both, restore the first version', asyn
   await page.getByRole('tab', { name: 'Prompt' }).click()
   await prompt.click()
   await page.keyboard.press('End')
-  await page.keyboard.type(' Danach finish.')
+  await page.keyboard.type(' Danach beenden.')
   await page.locator('.deploy-actions').getByRole('button', { name: /^Deployen Strg/ }).click()
   await expect(page.locator('.toast')).toContainText('Version 2 deployt')
 
@@ -93,13 +93,13 @@ test('the deploy warning: none for result words, a lasting warning for a missing
   }
 
   // Words of the starter prompts (result fields and values) are no false alarm.
-  await write('Fahr mit `drive_until`. Schau dir den `reason` an: bei `wall` drehst du dich, bei `color` prüfst du die Farbe. Dann `finish`.')
+  await write('Fahr mit `fahren_bis`. Schau dir den `reason` an: bei `wall` drehst du dich, bei `color` prüfst du die Farbe. Dann `beenden`.')
   await deployBtn.click()
   await expect(page.locator('.toast')).toContainText('deployt')
   await expect(page.locator('.deploy-warning')).toHaveCount(0)
 
   // A name without a tool: a warning, not an error, and it stays.
-  await write('Fahre mit `zickzack` und dann `finish`.')
+  await write('Fahre mit `zickzack` und dann `beenden`.')
   await deployBtn.click()
   const warning = page.locator('.deploy-warning')
   await expect(warning).toContainText('`zickzack`')

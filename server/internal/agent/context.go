@@ -25,14 +25,14 @@ Regeln der Plattform:
 - Bewegungen dauern Sekunden. Jedes Bewegungs-Werkzeug sagt mit "reason", warum es endete. Lies das Ergebnis, bevor du weitermachst.
 - Deine Roboter halten bei einem Hindernis selbst an (reason "obstacle").
 - Schreib kurz. Wenn du gerade nichts tun musst, antworte ohne Werkzeug. Du wirst geweckt, sobald etwas Neues passiert.
-- Wenn die Aufgabe erledigt ist, rufe finish mit einem ehrlichen Bericht auf.`
+- Wenn die Aufgabe erledigt ist, rufe beenden mit einem ehrlichen Bericht auf.`
 
 // multiRobotRules tell a team with several robots how the tool calls of one
 // answer run (see actor.runTools).
 const multiRobotRules = `
 - Rufst du in einer Antwort Werkzeuge für verschiedene Roboter auf, laufen sie gleichzeitig. So bewegen sich mehrere Roboter auf einmal.
 - Aufrufe für denselben Roboter laufen nacheinander, in deiner Reihenfolge.
-- Werkzeuge ohne robot (zum Beispiel wait_for, say, finish) warten, bis alle Aufrufe davor fertig sind.
+- Werkzeuge ohne robot (zum Beispiel warten_auf, nachricht_an_agenten, beenden) warten, bis alle Aufrufe davor fertig sind.
 - Die Ergebnisse bekommst du, wenn alle Aufrufe der Antwort fertig sind.`
 
 // inboxLine is one message as the model sees it. JSON escaping keeps a
@@ -135,7 +135,7 @@ func (a *actor) buildContext(ctx context.Context, r *run) ([]llm.Message, error)
 	} else {
 		robotsLine = "Deinem Team ist gerade kein Roboter zugeteilt."
 	}
-	system := fmt.Sprintf("%s\n\n## Dein Team\nDu bist der Agent von Team %s. %s\n\n## Prompt deines Teams (Version %d)\n%s\n\n## Notizen\nDie Zahl in Klammern brauchst du für forget.\n%s",
+	system := fmt.Sprintf("%s\n\n## Dein Team\nDu bist der Agent von Team %s. %s\n\n## Prompt deines Teams (Version %d)\n%s\n\n## Notizen\nDie Zahl in eckigen Klammern brauchst du für vergessen.\n%s",
 		platformRules, team.Name, robotsLine, prompt.Version, prompt.Text, memory.FormatNotes(notes))
 	if prompt.Version != r.promptVersion {
 		r.promptVersion = prompt.Version

@@ -128,7 +128,7 @@ func (s *Service) TaskScores(ctx context.Context, taskID string) ([]TeamScore, e
 	}
 	var builtins []string
 	for _, info := range tools.Catalog {
-		if info.Ready && (task.AgentTools != store.AgentToolsTeam || agent.TeamOnlyTools[info.Name]) {
+		if task.AgentTools != store.AgentToolsTeam || agent.TeamOnlyTools[info.Name] {
 			builtins = append(builtins, info.Name)
 		}
 	}

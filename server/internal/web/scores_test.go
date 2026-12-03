@@ -48,7 +48,7 @@ func TestRunsView(t *testing.T) {
 	if team["rank"] != 1.0 || r["success"] != true || r["interventions"].(map[string]any)["moved"] != 1.0 || r["to_goal_s"] == nil {
 		t.Errorf("team = %v", team)
 	}
-	if tools := r["tools"].([]any); len(tools) == 0 || !strings.Contains(strings.Join(anyStrings(tools), ","), "drive") {
+	if tools := r["tools"].([]any); len(tools) == 0 || !strings.Contains(strings.Join(anyStrings(tools), ","), "fahren") {
 		t.Errorf("tools = %v", r["tools"])
 	}
 	// The control room starts a team's run.

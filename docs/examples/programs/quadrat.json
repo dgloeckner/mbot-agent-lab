@@ -18,17 +18,17 @@
               "inputs": {
                 "DO": {
                   "block": {
-                    "type": "tool_drive",
+                    "type": "tool_fahren",
                     "id": "q_drive",
                     "fields": {
                       "cm": 30
                     },
                     "next": {
                       "block": {
-                        "type": "tool_turn",
+                        "type": "tool_drehen",
                         "id": "q_turn",
                         "fields": {
-                          "degrees": 90,
+                          "grad": 90,
                           "dir": "right"
                         }
                       }
@@ -54,7 +54,7 @@
           {
             "id": "q_drive",
             "type": "call",
-            "tool": "drive",
+            "tool": "fahren",
             "args": {
               "cm": 30
             }
@@ -62,9 +62,9 @@
           {
             "id": "q_turn",
             "type": "call",
-            "tool": "turn",
+            "tool": "drehen",
             "args": {
-              "degrees": 90
+              "grad": 90
             }
           }
         ]

@@ -6,8 +6,8 @@ agent_tools: team_tools
 ## Aufgabe
 
 Die Challenge: Euer Agent soll durch ein Labyrinth zum blauen Feld fahren. **In dieser Aufgabe hat
-er nur eure eigenen Werkzeuge** (und `read_sensors`, `say`, `tell_team`, `remember`, `forget`,
-`finish`). Alles, was den Roboter bewegt, baut ihr selbst.
+er nur eure eigenen Werkzeuge** (und `sensoren_lesen`, `nachricht_an_agenten`, `team_nachricht`, `merken`, `vergessen`,
+`beenden`). Alles, was den Roboter bewegt, baut ihr selbst.
 
 Die Frage ist: **Was gehört ins Werkzeug, was entscheidet der Agent?**
 
@@ -39,4 +39,4 @@ Deine Aufgabe: Bring den Roboter auf das blaue Feld. Du hast nur die Werkzeuge, 
 
 - Lies die Beschreibung jedes Werkzeugs, bevor du es benutzt.
 - Schau dir nach jedem Werkzeug das Ergebnis an und entscheide dann, was als Nächstes kommt.
-- Wenn du angekommen bist, ruf `finish` mit einem kurzen Bericht auf.
+- Wenn du angekommen bist, ruf `beenden` mit einem kurzen Bericht auf.

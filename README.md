@@ -102,14 +102,14 @@ sequenceDiagram
     participant Robot as mBot2
 
     Team->>Agent: Lauf starten
-    loop until finish, stop or budget
+    loop until beenden, stop or budget
         Agent->>Model: rules, prompt, notes, history, inbox
-        Model-->>Agent: tool calls, e.g. drive_until(max_cm=100)
+        Model-->>Agent: tool calls, e.g. fahren_bis(hoechstens_cm=100)
         Agent->>Robot: command over MQTT
         Note over Robot: skill runs on the robot<br/>reflexes stop it before walls
         Robot-->>Agent: result with floor trace
     end
-    Agent-->>Team: finish(report)
+    Agent-->>Team: beenden(bericht)
     Note over Team: compare the report with the protocol
 ```
 

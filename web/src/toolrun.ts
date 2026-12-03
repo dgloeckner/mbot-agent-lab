@@ -159,5 +159,5 @@ export function shouldReload(openId: string | null, eventId: string, ownSaveAt: 
  * renamed value must be translated before loading: "any" is now "not_white".
  */
 export function currentBlockly<T>(state: T): T {
-  return JSON.parse(JSON.stringify(state ?? null).replaceAll('"stop_on_color":"any"', '"stop_on_color":"not_white"'))
+  return JSON.parse(JSON.stringify(state ?? null).replaceAll('"stopp_farbe":"any"', '"stopp_farbe":"not_white"'))
 }

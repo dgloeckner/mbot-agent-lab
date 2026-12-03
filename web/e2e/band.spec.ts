@@ -36,7 +36,7 @@ test('the band keeps its height through a run and a conversation, and fits three
   await expect(page.locator('.prompt-pane .task-current')).toContainText('Werkzeuge ausprobieren')
   await expect(page.locator('.band .task-current')).toHaveCount(0)
 
-  await lab.teamCall(team, 'POST', '/prompt', { text: 'Fahre mit `drive` 20 cm und dann `finish`.' })
+  await lab.teamCall(team, 'POST', '/prompt', { text: 'Fahre mit `fahren` 20 cm und dann `beenden`.' })
   await new Promise((r) => setTimeout(r, 2500)) // the robot learns its owner from the next heartbeat
   await lab.teamCall(team, 'POST', '/start')
   await expect(page.locator('.agent-label')).toHaveText(/^Agent /)

@@ -60,7 +60,7 @@ func TestManualCallIsStoredUnderOneManualRow(t *testing.T) {
 	f := newFixture(t, config.Budgets{})
 	ctx := context.Background()
 	for range 2 {
-		res, err := f.m.Manual(ctx, "rot", "drive", `{"cm":20}`)
+		res, err := f.m.Manual(ctx, "rot", "fahren", `{"cm":20}`)
 		if err != nil || result(t, res)["ok"] != true {
 			t.Fatalf("drive by hand: %s %v", res, err)
 		}
@@ -73,7 +73,7 @@ func TestManualCallIsStoredUnderOneManualRow(t *testing.T) {
 	for k := range rows {
 		id = k
 	}
-	if got := toolCallsOf(t, f.st, id); strings.Join(got, ",") != "drive:Scout,drive:Scout" {
+	if got := toolCallsOf(t, f.st, id); strings.Join(got, ",") != "fahren:Scout,fahren:Scout" {
 		t.Errorf("tool calls = %v", got)
 	}
 	// The live log shows each call as the team's.
@@ -100,7 +100,7 @@ func TestManualCallIsStoredUnderOneManualRow(t *testing.T) {
 	}
 	f.m.Stop("rot", "Team")
 	waitFor(t, "stopped", func() bool { return !f.m.Status("rot").Running })
-	if _, err := f.m.Manual(ctx, "rot", "turn", `{"degrees":90}`); err != nil {
+	if _, err := f.m.Manual(ctx, "rot", "drehen", `{"grad":90}`); err != nil {
 		t.Fatal(err)
 	}
 	if rows := manualRows(t, f.st, "rot"); len(rows) != 2 {
@@ -113,7 +113,7 @@ func TestManualRefusals(t *testing.T) {
 	ctx := context.Background()
 
 	// An agent-only tool: the registry's answer, nothing stored.
-	res, err := f.m.Manual(ctx, "rot", "finish", `{"report":"fertig"}`)
+	res, err := f.m.Manual(ctx, "rot", "beenden", `{"bericht":"fertig"}`)
 	if err != nil || result(t, res)["ok"] != false {
 		t.Errorf("finish by hand: %s %v", res, err)
 	}
@@ -127,7 +127,7 @@ func TestManualRefusals(t *testing.T) {
 	if err := f.m.Start(ctx, "rot"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.Manual(ctx, "rot", "drive", `{"cm":20}`); !errors.Is(err, ErrRunActive) {
+	if _, err := f.m.Manual(ctx, "rot", "fahren", `{"cm":20}`); !errors.Is(err, ErrRunActive) {
 		t.Errorf("during a run: %v", err)
 	}
 	f.m.Stop("rot", "Team")
@@ -137,7 +137,7 @@ func TestManualRefusals(t *testing.T) {
 	if _, err := f.st.CreateTeam(ctx, store.Team{ID: "gruen", Name: "Grün", Token: "g", Color: "green"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.Manual(ctx, "gruen", "drive", `{"cm":20}`); !errors.Is(err, ErrNoTask) {
+	if _, err := f.m.Manual(ctx, "gruen", "fahren", `{"cm":20}`); !errors.Is(err, ErrNoTask) {
 		t.Errorf("without a task: %v", err)
 	}
 
@@ -145,7 +145,7 @@ func TestManualRefusals(t *testing.T) {
 	if err := f.st.CloseTask(ctx, testTask); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.Manual(ctx, "rot", "drive", `{"cm":20}`); !errors.Is(err, ErrTaskClosed) {
+	if _, err := f.m.Manual(ctx, "rot", "fahren", `{"cm":20}`); !errors.Is(err, ErrTaskClosed) {
 		t.Errorf("closed task: %v", err)
 	}
 }
@@ -159,7 +159,7 @@ func TestStartRefusedDuringManualCallAndStopCancelsIt(t *testing.T) {
 	f.bus.mu.Unlock()
 	done := make(chan json.RawMessage, 1)
 	go func() {
-		res, _ := f.m.Manual(ctx, "rot", "drive", `{"cm":50}`)
+		res, _ := f.m.Manual(ctx, "rot", "fahren", `{"cm":50}`)
 		done <- res
 	}()
 	waitFor(t, "the drive to be held", func() bool { return len(f.bus.holding()) == 1 })

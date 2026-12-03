@@ -45,14 +45,14 @@ func TestConversationAfterRun(t *testing.T) {
 	f.model.next = func(n int, req llm.Request) llm.Message {
 		switch n {
 		case 1:
-			return toolCall("c1", "drive", `{"cm":12}`)
+			return toolCall("c1", "fahren", `{"cm":12}`)
 		case 2:
-			return toolCall("c2", "drive", `{"cm":12}`)
+			return toolCall("c2", "fahren", `{"cm":12}`)
 		case 3:
-			return toolCall("c3", "finish", `{"report":"Quadrat gefahren."}`)
+			return toolCall("c3", "beenden", `{"bericht":"Quadrat gefahren."}`)
 		case 4:
 			sys := req.Messages[0].Content
-			for _, want := range []string{"Gerade läuft KEIN Lauf", "[2. drive]", "Dein Bericht (finish): Quadrat gefahren.", "- drive(", "- retrace_path(", "Fahr ein Quadrat.", "Deine Roboter: Scout."} {
+			for _, want := range []string{"Gerade läuft KEIN Lauf", "[2. fahren]", "Dein Bericht (beenden): Quadrat gefahren.", "- fahren(", "- rueckweg(", "Fahr ein Quadrat.", "Deine Roboter: Scout."} {
 				if !strings.Contains(sys, want) {
 					t.Errorf("conversation system message misses %q:\n%s", want, sys)
 				}
@@ -60,20 +60,20 @@ func TestConversationAfterRun(t *testing.T) {
 			if strings.Contains(sys, platformRules) {
 				t.Error("conversation uses the run's platform rules")
 			}
-			if got := toolNames(req.Tools); got != "read_sensors,remember" {
+			if got := toolNames(req.Tools); got != "sensoren_lesen,merken" {
 				t.Errorf("callable tools = %s", got)
 			}
 			last := req.Messages[len(req.Messages)-1].Content
 			if !strings.Contains(last, `{"von":"Team"`) || !strings.Contains(last, "Fahr los!") || strings.Contains(last, "Zustand deiner Roboter") {
 				t.Errorf("conversation inbox = %s", last)
 			}
-			return toolCall("c4", "drive", `{"cm":20}`) // not callable: must be refused
+			return toolCall("c4", "fahren", `{"cm":20}`) // not callable: must be refused
 		case 5:
 			last := req.Messages[len(req.Messages)-1]
 			if last.Role != llm.RoleTool || !strings.Contains(last.Content, "Im Gespräch nicht verfügbar") {
 				t.Errorf("motion call not refused: %+v", last)
 			}
-			return llm.Message{Role: llm.RoleAssistant, Content: "Im nächsten Lauf würde ich drive nehmen."}
+			return llm.Message{Role: llm.RoleAssistant, Content: "Im nächsten Lauf würde ich fahren nehmen."}
 		}
 		return llm.Message{Role: llm.RoleAssistant, Content: "?"}
 	}
@@ -116,7 +116,7 @@ func TestConversationAfterRun(t *testing.T) {
 		t.Errorf("totals = %+v", total)
 	}
 	steps, _ := f.st.RunSteps(ctx, f.m.Status("rot").ConversationID)
-	if len(steps) != 3 || steps[0].Text != "Fahr los!" || steps[1].Tool != "drive" || steps[2].Text == "" {
+	if len(steps) != 3 || steps[0].Text != "Fahr los!" || steps[1].Tool != "fahren" || steps[2].Text == "" {
 		t.Errorf("stored conversation = %+v", steps)
 	}
 }
@@ -130,13 +130,13 @@ func TestConversationOnlyNotesReachTheRun(t *testing.T) {
 	f.model.next = func(n int, req llm.Request) llm.Message {
 		switch n {
 		case 1:
-			return toolCall("m1", "remember", `{"text":"Kanten sind 20 cm lang."}`)
+			return toolCall("m1", "merken", `{"text":"Kanten sind 20 cm lang."}`)
 		case 2:
 			return llm.Message{Role: llm.RoleAssistant, Content: "Gemerkt. Das Codewort ist Pinguin."}
 		default:
 			runSystem = req.Messages[0].Content
 			runInbox = req.Messages[len(req.Messages)-1].Content
-			return toolCall("f1", "finish", `{"report":"ok"}`)
+			return toolCall("f1", "beenden", `{"bericht":"ok"}`)
 		}
 	}
 	if _, err := f.m.Talk("rot", "Merk dir: Kanten sind 20 cm. Codewort Pinguin."); err != nil {
@@ -293,22 +293,22 @@ func TestFormatRunNumbersSteps(t *testing.T) {
 	r := store.Run{ID: 7, PromptVersion: 2, StartedAt: start, EndedAt: start.Add(83 * time.Second), EndReason: "finish", Report: "Fertig."}
 	steps := []store.RunStep{
 		{Seq: 1, Source: "system", Kind: "start", Text: "Der Lauf beginnt."},
-		{Seq: 2, Tool: "drive", Args: json.RawMessage(`{"cm": 12}`), Result: json.RawMessage(`{"ok":true,"driven_cm":12.2}`)},
-		{Seq: 3, Tool: "turn", Args: json.RawMessage(`{"degrees":90}`), Result: json.RawMessage(`{"ok":true}`)},
+		{Seq: 2, Tool: "fahren", Args: json.RawMessage(`{"cm": 12}`), Result: json.RawMessage(`{"ok":true,"driven_cm":12.2}`)},
+		{Seq: 3, Tool: "drehen", Args: json.RawMessage(`{"grad":90}`), Result: json.RawMessage(`{"ok":true}`)},
 		{Seq: 4, Source: "robot:rot", Kind: "obstacle_near", Data: json.RawMessage(`{"distance_cm":12}`)},
-		{Seq: 5, Tool: "drive", Args: json.RawMessage(`{"cm":12}`), Result: json.RawMessage(`{"ok":true}`)},
+		{Seq: 5, Tool: "fahren", Args: json.RawMessage(`{"cm":12}`), Result: json.RawMessage(`{"ok":true}`)},
 		{Seq: 6, Source: "agent", Kind: "text", Text: "Zweite Strecke\ngeschafft."},
 		{Seq: 7, Source: "team", Kind: "chat", Text: "Weiter!"},
 	}
 	got := FormatRun(r, steps)
 	for _, want := range []string{
-		"Lauf 7 mit Prompt-Version 2, Dauer 1m23s. Der Agent hat den Lauf mit finish beendet.",
-		"Dein Bericht (finish): Fertig.",
+		"Lauf 7 mit Prompt-Version 2, Dauer 1m23s. Der Agent hat den Lauf mit beenden abgeschlossen.",
+		"Dein Bericht (beenden): Fertig.",
 		"1. System (start): Der Lauf beginnt.",
-		`2. Werkzeug [1. drive] {"cm":12} -> {"ok":true,"driven_cm":12.2}`,
-		"3. Werkzeug [1. turn]",
+		`2. Werkzeug [1. fahren] {"cm":12} -> {"ok":true,"driven_cm":12.2}`,
+		"3. Werkzeug [1. drehen]",
 		`4. Roboter rot (obstacle_near): {"distance_cm":12}`,
-		"5. Werkzeug [2. drive]",
+		"5. Werkzeug [2. fahren]",
 		"6. Du schreibst: Zweite Strecke geschafft.",
 		"7. Team: Weiter!",
 	} {
@@ -319,13 +319,13 @@ func TestFormatRunNumbersSteps(t *testing.T) {
 
 	var many []store.RunStep
 	for i := 1; i <= 400; i++ {
-		many = append(many, store.RunStep{Seq: i, Tool: "drive", Args: json.RawMessage(`{"cm":10}`), Result: json.RawMessage(`{"ok":true,"floor":"` + strings.Repeat("w", 60) + `"}`)})
+		many = append(many, store.RunStep{Seq: i, Tool: "fahren", Args: json.RawMessage(`{"cm":10}`), Result: json.RawMessage(`{"ok":true,"floor":"` + strings.Repeat("w", 60) + `"}`)})
 	}
 	long := FormatRun(r, many)
 	if n := len([]rune(long)); n > lastRunChars+500 {
 		t.Errorf("long run: %d characters", n)
 	}
-	for _, want := range []string{"1. Werkzeug [1. drive]", "10. Werkzeug [10. drive]", "sind ausgelassen.)", "400. Werkzeug [400. drive]"} {
+	for _, want := range []string{"1. Werkzeug [1. fahren]", "10. Werkzeug [10. fahren]", "sind ausgelassen.)", "400. Werkzeug [400. fahren]"} {
 		if !strings.Contains(long, want) {
 			t.Errorf("long run misses %q", want)
 		}

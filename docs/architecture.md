@@ -328,7 +328,7 @@ team). It calls the model only when a message wakes it. Everything that happens 
 
 A run or conversation starts in the team's active task and keeps it to the end (switching is
 refused during a run). Prompt and notes come from that (team, task); runs and conversations are
-stored with it; `remember` and `forget` act on its notes; a conversation's "last run" is the last
+stored with it; `merken` and `vergessen` act on its notes; a conversation's "last run" is the last
 run of the same task. Without an active task, or in a closed task, a start is refused with a
 German message. Closing the task ends a running run (reason `task_closed`) and an open
 conversation; switching tasks ends an open conversation. **The task text is never in the
@@ -337,7 +337,7 @@ agent's context:** turning the task into a prompt is what the teams learn.
 Tool calls of robot tools and robot messages record the robot's device ID and its name at that
 moment (`robot_id`, `robot_alias`). The actor writes the events `run.started`, `run.ended`,
 `run.finished` and `robot.event` (every robot message that reaches a run); the tool registry
-writes `note.added` and `note.deleted` for `remember` and `forget`.
+writes `note.added` and `note.deleted` for `merken` and `vergessen`.
 
 ### Context per model call
 
@@ -362,7 +362,7 @@ writes `note.added` and `note.deleted` for `remember` and `forget`.
 | Layer | Written by | Seen by the model | Purpose |
 | --- | --- | --- | --- |
 | Working context | runtime | yes, sliding window | the current run |
-| Notes | the agent via `remember`, the team on its page | yes, every round, size-limited | learning across the runs of one task |
+| Notes | the agent via `merken`, the team on its page | yes, every round, size-limited | learning across the runs of one task |
 | Protocol | runtime (`messages`, `tool_calls`, `llm_calls`) | no | comparing report and protocol ("Lügendetektor"), evaluation |
 
 Each note stores its origin: the run and the message after which it was written.
@@ -393,7 +393,7 @@ its version.
   cannot make: no team tool of the version, no built-in tool, no robot of the team and no word of
   the tools (argument names, result fields and values such as `reason`, `wall`, `color`, collected
   by `tools.Registry.Words`). In a task with the tool set `team_tools` a built-in tool outside the
-  kept list is named too ("`drive_until` hat euer Agent in dieser Aufgabe nicht."). The deploy's
+  kept list is named too ("`fahren_bis` hat euer Agent in dieser Aufgabe nicht."). The deploy's
   log entry carries the warning (`data.warning`); the page shows it as a warning that stays until
   it is closed or the next deploy.
 - **Zurück:** `POST prompts/{version}/restore` replaces the working state with a version: the team
@@ -406,7 +406,7 @@ Budgets (config `budgets`): steps per wake-up, tokens per run, minutes per run, 
 agents per minute, messages kept in the context, team messages to a stopped agent per minute,
 tokens per conversation. A reached budget gives the agent a system message and the team a notice.
 
-A run ends when the agent calls `finish(report)`, at the step, token or time limit, or on a stop
+A run ends when the agent calls `beenden` with a report, at the step, token or time limit, or on a stop
 by the team or the control room.
 
 ### Conversations
@@ -415,7 +415,7 @@ While no run is active, a team message wakes the agent in conversation mode. A c
 `runs` row with `kind = 'conversation'`; its messages, tool calls and model calls are stored like
 a run's and its tokens count into the team totals. The context has conversation rules, every tool
 as text, the team, prompt and notes, and the numbered protocol of the last run. Only
-`read_sensors` and `remember` can be called. It ends when a run starts, with "Neues Gespräch" or
+`sensoren_lesen` and `merken` can be called. It ends when a run starts, with "Neues Gespräch" or
 at its token budget. The control room can switch conversations off for the lab.
 
 ### By hand
@@ -439,7 +439,7 @@ answer `ok: false` like any mistake; arguments are checked against the tool's sc
 
 ### Talking between agents
 
-`say(to, text)` puts a message into the recipient's inbox and wakes its agent; the text also
+`nachricht_an_agenten` (`an`, `text`) puts a message into the recipient's inbox and wakes its agent; the text also
 shows on the speaker's display. Agent messages are rate limited per minute.
 
 ### Live log
@@ -607,4 +607,4 @@ the real bundle in-process; `sim/e2e` starts `labserver` with the scripted model
 robots and drives the lab over HTTP. `sim/e2e/test_walkthrough.py` is the challenge walk-through with
 150 ms delay: the rigid team tool `labyrinth` arrives in `labyrinth_rechts` and not in
 `labyrinth_gestoert`; the scripted agent with the small cut (`ein_feld`, `rechts`, `links`,
-`read_sensors`) arrives in both.
+`sensoren_lesen`) arrives in both.

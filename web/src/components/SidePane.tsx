@@ -241,7 +241,7 @@ function TaskPanel() {
       <h2 class="task-panel-title">{t.title}</h2>
       <p class="panel-intro">Euer Agent sieht diesen Text nicht. Schreibt in euren Prompt, was er wissen muss.</p>
       {t.agent_tools === 'team_tools' && (
-        <p class="task-tool-rule">In dieser Aufgabe darf euer Agent nur eure eigenen Werkzeuge nutzen, dazu read_sensors, say, tell_team, remember, forget und finish.</p>
+        <p class="task-tool-rule">In dieser Aufgabe darf euer Agent nur eure eigenen Werkzeuge nutzen, dazu sensoren_lesen, nachricht_an_agenten, team_nachricht, merken, vergessen und beenden.</p>
       )}
       <TaskText task={t} />
     </div>
@@ -504,35 +504,30 @@ function ToolsPanel() {
             {tools
               .filter((t) => t.group === g)
               .map((t) => {
-                const byHand = t.ready && t.manual
+                const byHand = t.manual
                 const isOpen = open.value === t.name
                 return (
                   <li key={t.name} class={isOpen ? 'tool-open' : undefined}>
-                    <button class="tool" data-ready={t.ready} aria-expanded={isOpen} onClick={() => (open.value = isOpen ? null : t.name)}>
+                    <button class="tool" aria-expanded={isOpen} onClick={() => (open.value = isOpen ? null : t.name)}>
                       <code>{t.name}</code>
                       <span class="tool-params">
                         {t.params}
                         {byHand ? (
                           missing?.has(t.name) && <span class="tool-tag tag-missing">nicht beim Agenten</span>
                         ) : (
-                          <span class={`tool-tag${t.ready && missing?.has(t.name) ? ' tag-missing' : ''}`}>
-                            {!t.ready ? 'kommt bald' : missing?.has(t.name) ? 'nicht beim Agenten' : 'nur Agent'}
+                          <span class={`tool-tag${missing?.has(t.name) ? ' tag-missing' : ''}`}>
+                            {missing?.has(t.name) ? 'nicht beim Agenten' : 'nur Agent'}
                           </span>
                         )}
                       </span>
                       <svg class="tool-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24">
                         <path d={isOpen ? 'M5 9l7 7 7-7' : 'M9 5l7 7-7 7'} />
                       </svg>
-                      <span class="tool-summary">
-                        {t.summary}
-                        {!t.ready && ' Euer Agent hat es noch nicht.'}
-                      </span>
+                      <span class="tool-summary">{t.summary}</span>
                     </button>
                     {isOpen && !byHand && (
                       <div class="console">
-                        <p class="console-hint">
-                          {t.ready ? 'Dieses Werkzeug benutzt nur euer Agent; selbst ausführen könnt ihr es nicht.' : 'Dieses Werkzeug kommt bald.'}
-                        </p>
+                        <p class="console-hint">Dieses Werkzeug benutzt nur euer Agent; selbst ausführen könnt ihr es nicht.</p>
                         <div class="console-actions">
                           <button class="btn-link" type="button" onClick={() => insertIntoPrompt(t.name)}>
                             In den Prompt einfügen

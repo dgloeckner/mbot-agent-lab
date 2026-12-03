@@ -19,7 +19,7 @@ func TestHardEnds(t *testing.T) {
 	}{
 		{"offline", false, nil, true},
 		{"timeout", false, nil, true}, // the robot did not answer
-		{"timeout", true, nil, false}, // wait_for without the event
+		{"timeout", true, nil, false}, // warten_auf without the event
 		{"reassigned", false, nil, true},
 		{"stopped", false, nil, true},
 		{"obstacle", false, nil, false}, // unexpected, the error rule decides
@@ -46,7 +46,7 @@ func loader(t *testing.T, body string, problems ...programs.Problem) ProgramLoad
 func TestOneTeamToolPerTeamAndHardAborts(t *testing.T) {
 	f := newFixture(t, config.Budgets{})
 	ctx := context.Background()
-	f.m.LoadProgram = loader(t, `[{"id":"d","type":"call","tool":"drive","args":{"cm":50}},{"id":"t","type":"call","tool":"turn","args":{"degrees":90}}]`)
+	f.m.LoadProgram = loader(t, `[{"id":"d","type":"call","tool":"fahren","args":{"cm":50}},{"id":"t","type":"call","tool":"drehen","args":{"grad":90}}]`)
 	f.bus.mu.Lock()
 	f.bus.gate = true
 	f.bus.mu.Unlock()

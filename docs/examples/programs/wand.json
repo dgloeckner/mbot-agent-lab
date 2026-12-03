@@ -33,17 +33,17 @@
                       },
                       "DO": {
                         "block": {
-                          "type": "tool_turn",
+                          "type": "tool_drehen",
                           "id": "w_turn",
                           "fields": {
-                            "degrees": 90,
+                            "grad": 90,
                             "dir": "left"
                           }
                         }
                       },
                       "ELSE": {
                         "block": {
-                          "type": "tool_drive",
+                          "type": "tool_fahren",
                           "id": "w_drive",
                           "fields": {
                             "cm": 20
@@ -83,9 +83,9 @@
               {
                 "id": "w_turn",
                 "type": "call",
-                "tool": "turn",
+                "tool": "drehen",
                 "args": {
-                  "degrees": -90
+                  "grad": -90
                 }
               }
             ],
@@ -93,7 +93,7 @@
               {
                 "id": "w_drive",
                 "type": "call",
-                "tool": "drive",
+                "tool": "fahren",
                 "args": {
                   "cm": 20
                 }

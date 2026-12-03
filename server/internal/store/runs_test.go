@@ -23,7 +23,7 @@ func TestRunLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddToolCall(ctx, run, 2, "drive", json.RawMessage(`{"cm":10}`), json.RawMessage(`{"ok":true}`), 1500*time.Millisecond, RobotRef{}); err != nil {
+	if err := s.AddToolCall(ctx, run, 2, "fahren", json.RawMessage(`{"cm":10}`), json.RawMessage(`{"ok":true}`), 1500*time.Millisecond, RobotRef{}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
@@ -99,9 +99,9 @@ func TestLastRunAndSteps(t *testing.T) {
 	p, _ := s.SavePrompt(ctx, rot, "Los.")
 	run, _ := s.CreateRun(ctx, rot, p.ID, "m")
 	_, _ = s.AddMessage(ctx, run, 1, "system", "start", "Der Lauf beginnt.", nil, RobotRef{})
-	_ = s.AddToolCall(ctx, run, 2, "drive", json.RawMessage(`{"cm":10}`), json.RawMessage(`{"ok":true}`), time.Second, RobotRef{})
+	_ = s.AddToolCall(ctx, run, 2, "fahren", json.RawMessage(`{"cm":10}`), json.RawMessage(`{"ok":true}`), time.Second, RobotRef{})
 	_, _ = s.AddMessage(ctx, run, 3, "robot:rot", "obstacle_near", "", json.RawMessage(`{"distance_cm":9}`), RobotRef{})
-	_ = s.AddToolCall(ctx, run, 4, "finish", json.RawMessage(`{"report":"ok"}`), nil, 0, RobotRef{})
+	_ = s.AddToolCall(ctx, run, 4, "beenden", json.RawMessage(`{"bericht":"ok"}`), nil, 0, RobotRef{})
 	if _, err := s.LastRun(ctx, rot); err != ErrNotFound {
 		t.Errorf("an open run is not the last run: %v", err)
 	}
@@ -119,8 +119,8 @@ func TestLastRunAndSteps(t *testing.T) {
 	if err != nil || len(steps) != 4 {
 		t.Fatalf("steps = %+v %v", steps, err)
 	}
-	if steps[0].Source != "system" || steps[1].Tool != "drive" || string(steps[1].Args) != `{"cm":10}` ||
-		string(steps[2].Data) != `{"distance_cm":9}` || steps[3].Tool != "finish" || steps[3].Result != nil {
+	if steps[0].Source != "system" || steps[1].Tool != "fahren" || string(steps[1].Args) != `{"cm":10}` ||
+		string(steps[2].Data) != `{"distance_cm":9}` || steps[3].Tool != "beenden" || steps[3].Result != nil {
 		t.Errorf("steps = %+v", steps)
 	}
 	if runs, _ := s.Runs(ctx, rot, 10); len(runs) != 2 {

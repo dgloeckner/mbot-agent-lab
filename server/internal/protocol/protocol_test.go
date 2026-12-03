@@ -75,7 +75,7 @@ func TestMarshalSizeLimit(t *testing.T) {
 	for i := range big {
 		big[i] = 'x'
 	}
-	if _, err := Marshal(Cmd{ID: "c", Name: "show_text", Args: map[string]any{"text": string(big)}}); err == nil {
+	if _, err := Marshal(Cmd{ID: "c", Name: "text_anzeigen", Args: map[string]any{"text": string(big)}}); err == nil {
 		t.Error("oversized message accepted")
 	}
 }

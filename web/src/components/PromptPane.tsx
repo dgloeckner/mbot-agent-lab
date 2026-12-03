@@ -61,7 +61,7 @@ function EditorHost() {
       doc: draft.peek(),
       tools: () => [
         ...session.peek()!.tools,
-        ...teamTools.peek().map((t) => ({ name: t.name, group: 'Eigene Werkzeuge', params: '', summary: t.description, ready: true, manual: false })),
+        ...teamTools.peek().map((t) => ({ name: t.name, group: 'Eigene Werkzeuge', params: '', summary: t.description, manual: false })),
       ],
       onChange: setDraft,
       onSave: snapshotNow,

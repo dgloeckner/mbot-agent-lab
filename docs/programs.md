@@ -41,10 +41,10 @@ file holds the Blockly state of the tool (`blockly`) and the tree the server der
 {"id": "l_loop", "type": "repeat_until",
  "cond": {"id": "l_until", "source": "result", "field": "reason", "op": "eq", "value": "color"},
  "body": [
-  {"id": "l_drive", "type": "call", "tool": "drive_until", "args": {"max_cm": 300, "stop_below_cm": 15, "stop_on_color": "blue"}},
+  {"id": "l_drive", "type": "call", "tool": "fahren_bis", "args": {"hoechstens_cm": 300, "stopp_wand_cm": 15, "stopp_farbe": "blue"}},
   {"id": "l_if", "type": "if",
    "cond": {"id": "l_wall", "source": "result", "field": "reason", "op": "eq", "value": "wall"},
-   "body": [{"id": "l_turn", "type": "call", "tool": "turn", "args": {"degrees": 90}}]}
+   "body": [{"id": "l_turn", "type": "call", "tool": "drehen", "args": {"grad": 90}}]}
  ]}
 ```
 
@@ -77,10 +77,10 @@ stored but not run.
 a hard error) and reads the sensors; the **observer** (`Options.Observe`) hears every step.
 
 - **Last result:** the result of the last tool that ran, except display and sound tools
-  (`set_leds`, `show_text`, `play_sound`, `identify`): a light between a drive and its "wenn"
+  (`licht`, `text_anzeigen`, `ton_abspielen`, `blinken`): a light between a drive and its "wenn"
   does not change what the "wenn" tests.
 - **Error rule:** a tool that ends normally (its reason is one of the tool's normal ends, or it
-  is ok without a reason) lets the program go on. An unexpected end (for example `drive` with
+  is ok without a reason) lets the program go on. An unexpected end (for example `fahren` with
   `obstacle`) is handled only if the next thing evaluated is an `if` on the last result that
   names this reason or has an `else`. A loop condition never handles one, and neither does an `if`
   on a sensor. Otherwise the program ends `aborted` and names tool, reason and block.
@@ -250,7 +250,7 @@ tree. The browser never sends a tree.
 | Block | Type | Becomes |
 | --- | --- | --- |
 | Wenn das Werkzeug startet | `program_start` | the start; the program is the chain below it |
-| a tool's sentence, e.g. "fahre %1 cm" | `tool_<name>` | `call`; "rechts"/"links" set the sign of `degrees`; "egal", "zur Kreuzung" leave an argument out |
+| a tool's sentence, e.g. "fahre %1 cm" | `tool_<name>` | `call`; "rechts"/"links" set the sign of `grad`; "egal", "zur Kreuzung" leave an argument out |
 | wiederhole %1 mal | `repeat_times` | `repeat` |
 | wiederhole … bis %1 | `repeat_until` | `repeat_until` |
 | wenn … dann | `if` | `if` without `else` |

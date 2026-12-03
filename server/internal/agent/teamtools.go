@@ -28,7 +28,7 @@ const TeamToolNote = "Dies ist ein Werkzeug, das das Team selbst gebaut hat. Es 
 // TeamOnlyTools are the built-in tools the agent keeps in a task with the
 // tool set team_tools: they move no robot. Everything that moves a robot
 // comes from the team's own tools.
-var TeamOnlyTools = map[string]bool{"read_sensors": true, "say": true, "finish": true, "tell_team": true, "remember": true, "forget": true}
+var TeamOnlyTools = map[string]bool{"sensoren_lesen": true, "nachricht_an_agenten": true, "beenden": true, "team_nachricht": true, "merken": true, "vergessen": true}
 
 // TeamOnlyToolNames returns TeamOnlyTools in catalog order.
 func TeamOnlyToolNames() []string {

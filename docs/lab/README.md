@@ -70,8 +70,8 @@ Ein erster Prompt, den die Teams übernehmen können. Freiwillig.
 ```
 
 Für die Challenge (Stufe 5) kommt in die Kopfzeilen `agent_tools: team_tools`: Dann hat der
-Agent in dieser Aufgabe nur die deployten eigenen Werkzeuge des Teams und `read_sensors`, `say`,
-`tell_team`, `remember`, `forget` und `finish`. Ohne die Zeile (oder mit `agent_tools: all`) hat er
+Agent in dieser Aufgabe nur die deployten eigenen Werkzeuge des Teams und `sensoren_lesen`, `nachricht_an_agenten`,
+`team_nachricht`, `merken`, `vergessen` und `beenden`. Ohne die Zeile (oder mit `agent_tools: all`) hat er
 alle Werkzeuge; ein anderer Wert wird beim Import abgelehnt. Im Leitstand ist das die Checkbox
 „Agent darf nur eigene Werkzeuge des Teams nutzen“; nach dem Veröffentlichen ist sie fest.
 

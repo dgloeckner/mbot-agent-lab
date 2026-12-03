@@ -10,10 +10,10 @@
           "y": 20,
           "next": {
             "block": {
-              "type": "tool_turn",
+              "type": "tool_drehen",
               "id": "r_turn",
               "fields": {
-                "degrees": 90,
+                "grad": 90,
                 "dir": "right"
               }
             }
@@ -29,9 +29,9 @@
       {
         "id": "r_turn",
         "type": "call",
-        "tool": "turn",
+        "tool": "drehen",
         "args": {
-          "degrees": 90
+          "grad": 90
         }
       }
     ]

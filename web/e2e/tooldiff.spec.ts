@@ -54,11 +54,11 @@ test.beforeAll(async () => {
   // The working state: a changed value, a new block, a removed block, a
   // moved block, a new description; wand deleted, a new tool.
   const b = example('labyrinth').blockly
-  find(b, 'l_drive').fields.max_cm = 200
+  find(b, 'l_drive').fields.hoechstens_cm = 200
   const turn = find(b, 'l_turn')
   const ifBlock = find(b, 'l_if')
   ifBlock.inputs.DO = {
-    block: { type: 'tool_set_leds', id: 'l_led', fields: { color: 'red' } },
+    block: { type: 'tool_licht', id: 'l_led', fields: { farbe: 'red' } },
   }
   ifBlock.next = { block: turn }
   delete find(b, 'l_loop').next // the return block

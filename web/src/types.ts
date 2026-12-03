@@ -97,7 +97,6 @@ export interface ToolInfo {
   group: string
   params: string
   summary: string
-  ready: boolean
   /** A person can run it by hand in the console. */
   manual: boolean
   /** JSON schema of the arguments, the one the model sees; only for by-hand tools. */

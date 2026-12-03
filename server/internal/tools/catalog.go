@@ -10,7 +10,6 @@ type Info struct {
 	Group   string `json:"group"`
 	Params  string `json:"params"`
 	Summary string `json:"summary"`
-	Ready   bool   `json:"ready"` // false: planned, not offered to agents yet
 
 	// Manual: a person can run it in the console; Schema are its arguments,
 	// the same JSON schema the model sees. Set per team by CatalogFor.
@@ -20,27 +19,25 @@ type Info struct {
 
 // Catalog mirrors docs/tools.md.
 var Catalog = []Info{
-	{Name: "drive", Group: "Bewegen", Params: "cm, speed?", Summary: "Fährt eine Strecke geradeaus, negativ heißt rückwärts.", Ready: true},
-	{Name: "turn", Group: "Bewegen", Params: "degrees", Summary: "Dreht auf der Stelle, positiv ist rechts.", Ready: true},
-	{Name: "drive_arc", Group: "Bewegen", Params: "radius_cm, degrees, stop_on_color?, speed?", Summary: "Fährt eine Kurve oder einen Kreis, positiv ist rechts, auf Wunsch bis zu einer Farbe.", Ready: true},
-	{Name: "drive_until", Group: "Bewegen", Params: "max_cm, stop_below_cm?, stop_on_color?", Summary: "Fährt, bis eine Wand nah ist, eine Farbe kommt oder die Strecke erreicht ist.", Ready: true},
-	{Name: "turn_until_clear", Group: "Bewegen", Params: "direction, min_cm?, max_deg?", Summary: "Dreht sich, bis vorne genug Platz ist.", Ready: true},
-	{Name: "follow_line_until", Group: "Bewegen", Params: "max_cm, stop_on_color?, stop_at_crossing?", Summary: "Folgt einer Linie bis zu einer Farbe, einer Kreuzung oder ihrem Ende.", Ready: true},
-	{Name: "retrace_path", Group: "Bewegen", Params: "", Summary: "Fährt den bisherigen Weg zurück zum Anfang.", Ready: true},
-	{Name: "stop", Group: "Bewegen", Params: "", Summary: "Hält sofort an.", Ready: true},
-	{Name: "read_sensors", Group: "Wahrnehmen", Params: "", Summary: "Liest Abstand, Bodenfarbe, Linie, Richtung und Akku.", Ready: true},
-	{Name: "scan", Group: "Wahrnehmen", Params: "from_deg?, to_deg?, step_deg?, face?", Summary: "Dreht sich und misst rundum, dann schaut er in die freieste Richtung.", Ready: true},
-	{Name: "wait_for", Group: "Wahrnehmen", Params: "event, timeout_s", Summary: "Wartet auf ein Ereignis, etwa einen Knopfdruck.", Ready: true},
-	{Name: "list_robots", Group: "Wahrnehmen", Params: "", Summary: "Zeigt eure Roboter mit Status und Akku.", Ready: true},
-	{Name: "set_leds", Group: "Ausdrücken", Params: "color", Summary: "Schaltet die Lichter in einer Farbe.", Ready: true},
-	{Name: "show_text", Group: "Ausdrücken", Params: "text", Summary: "Zeigt bis zu 60 Zeichen auf dem Display.", Ready: true},
-	{Name: "play_sound", Group: "Ausdrücken", Params: "name", Summary: "Spielt einen Ton.", Ready: true},
-	{Name: "play_melody", Group: "Ausdrücken", Params: "notes", Summary: "Spielt eine Melodie aus Tonhöhe und Dauer.", Ready: false},
-	{Name: "gesture", Group: "Ausdrücken", Params: "kind: nod, shake, spin", Summary: "Nicken, Kopfschütteln oder Drehen.", Ready: false},
-	{Name: "identify", Group: "Ausdrücken", Params: "", Summary: "Blinkt und piept, damit ihr euren Roboter findet.", Ready: true},
-	{Name: "say", Group: "Reden", Params: "to, text, emotion?", Summary: "Schickt dem Agenten eines anderen Teams oder allen anderen eine Nachricht.", Ready: true},
-	{Name: "tell_team", Group: "Reden", Params: "text", Summary: "Schreibt euch eine Nachricht.", Ready: true},
-	{Name: "remember", Group: "Merken", Params: "text", Summary: "Legt eine Notiz an, die auch im nächsten Lauf bleibt.", Ready: true},
-	{Name: "forget", Group: "Merken", Params: "note_id", Summary: "Löscht eine Notiz.", Ready: true},
-	{Name: "finish", Group: "Abschluss", Params: "report", Summary: "Beendet den Lauf mit einem Bericht.", Ready: true},
+	{Name: "fahren", Group: "Bewegen", Params: "cm, tempo?", Summary: "Fährt eine Strecke geradeaus, negativ heißt rückwärts."},
+	{Name: "drehen", Group: "Bewegen", Params: "grad", Summary: "Dreht auf der Stelle, positiv ist rechts."},
+	{Name: "kurve_fahren", Group: "Bewegen", Params: "radius_cm, grad, stopp_farbe?, tempo?", Summary: "Fährt eine Kurve oder einen Kreis, positiv ist rechts, auf Wunsch bis zu einer Farbe."},
+	{Name: "fahren_bis", Group: "Bewegen", Params: "hoechstens_cm, stopp_wand_cm?, stopp_farbe?, tempo?", Summary: "Fährt, bis eine Wand nah ist, eine Farbe kommt oder die Strecke erreicht ist."},
+	{Name: "drehen_bis_frei", Group: "Bewegen", Params: "richtung, min_frei_cm?, max_grad?", Summary: "Dreht sich, bis vorne genug Platz ist."},
+	{Name: "linie_folgen_bis", Group: "Bewegen", Params: "hoechstens_cm, stopp_farbe?, an_kreuzung_halten?, tempo?", Summary: "Folgt einer Linie bis zu einer Farbe, einer Kreuzung oder ihrem Ende."},
+	{Name: "rueckweg", Group: "Bewegen", Params: "", Summary: "Fährt den bisherigen Weg zurück zum Anfang."},
+	{Name: "anhalten", Group: "Bewegen", Params: "", Summary: "Hält sofort an."},
+	{Name: "sensoren_lesen", Group: "Wahrnehmen", Params: "", Summary: "Liest Abstand, Bodenfarbe, Linie, Richtung und Akku."},
+	{Name: "umschauen", Group: "Wahrnehmen", Params: "von_grad?, bis_grad?, schritt_grad?, ausrichten?", Summary: "Dreht sich und misst rundum, dann schaut er in die freieste Richtung."},
+	{Name: "warten_auf", Group: "Wahrnehmen", Params: "ereignis, hoechstens_s", Summary: "Wartet auf ein Ereignis, etwa einen Knopfdruck."},
+	{Name: "roboter_liste", Group: "Wahrnehmen", Params: "", Summary: "Zeigt eure Roboter mit Status und Akku."},
+	{Name: "licht", Group: "Ausdrücken", Params: "farbe", Summary: "Schaltet die Lichter in einer Farbe."},
+	{Name: "text_anzeigen", Group: "Ausdrücken", Params: "text", Summary: "Zeigt bis zu 60 Zeichen auf dem Display."},
+	{Name: "ton_abspielen", Group: "Ausdrücken", Params: "ton", Summary: "Spielt einen Ton."},
+	{Name: "blinken", Group: "Ausdrücken", Params: "", Summary: "Blinkt und piept, damit ihr euren Roboter findet."},
+	{Name: "nachricht_an_agenten", Group: "Reden", Params: "an, text", Summary: "Schickt dem Agenten eines anderen Teams oder allen anderen eine Nachricht."},
+	{Name: "team_nachricht", Group: "Reden", Params: "text", Summary: "Schreibt euch eine Nachricht."},
+	{Name: "merken", Group: "Merken", Params: "text", Summary: "Legt eine Notiz an, die auch im nächsten Lauf bleibt."},
+	{Name: "vergessen", Group: "Merken", Params: "notiz_nr", Summary: "Löscht eine Notiz."},
+	{Name: "beenden", Group: "Abschluss", Params: "bericht", Summary: "Beendet den Lauf mit einem Bericht."},
 }

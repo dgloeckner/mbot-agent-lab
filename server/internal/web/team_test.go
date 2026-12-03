@@ -399,13 +399,13 @@ func TestSessionToolsByHand(t *testing.T) {
 		return out
 	}
 	got := tools()
-	if got["drive"]["manual"] != true || got["drive"]["schema"] == nil {
-		t.Errorf("drive = %v", got["drive"])
+	if got["fahren"]["manual"] != true || got["fahren"]["schema"] == nil {
+		t.Errorf("fahren = %v", got["fahren"])
 	}
-	if got["finish"]["manual"] != false || got["finish"]["schema"] != nil {
-		t.Errorf("finish = %v", got["finish"])
+	if got["beenden"]["manual"] != false || got["beenden"]["schema"] != nil {
+		t.Errorf("beenden = %v", got["beenden"])
 	}
-	props := got["drive"]["schema"].(map[string]any)["properties"].(map[string]any)
+	props := got["fahren"]["schema"].(map[string]any)["properties"].(map[string]any)
 	if _, ok := props["robot"]; ok {
 		t.Errorf("one robot needs no robot parameter: %v", props)
 	}
@@ -413,7 +413,7 @@ func TestSessionToolsByHand(t *testing.T) {
 	if err := srv.lab.AssignRobot(context.Background(), "mbot-3", "rot"); err != nil {
 		t.Fatal(err)
 	}
-	props = tools()["drive"]["schema"].(map[string]any)["properties"].(map[string]any)
+	props = tools()["fahren"]["schema"].(map[string]any)["properties"].(map[string]any)
 	robot, ok := props["robot"].(map[string]any)
 	if !ok || len(robot["enum"].([]any)) != 2 {
 		t.Errorf("two robots: robot = %v", props["robot"])

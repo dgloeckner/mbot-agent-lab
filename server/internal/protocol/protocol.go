@@ -65,11 +65,11 @@ const (
 	ReasonBlocked    Reason = "blocked" // held up: the wheels stand or the nose lifts
 	ReasonReassigned Reason = "reassigned"
 	ReasonError      Reason = "error"
-	ReasonClear      Reason = "clear"     // turn_until_clear found open space
-	ReasonMaxDeg     Reason = "max_deg"   // turn_until_clear turned as far as allowed
-	ReasonLineLost   Reason = "line_lost" // follow_line_until: the line ended or was lost
-	ReasonCrossing   Reason = "crossing"  // follow_line_until reached a crossing
-	ReasonEmpty      Reason = "empty"     // retrace_path: the trip log was empty
+	ReasonClear      Reason = "clear"     // drehen_bis_frei found open space
+	ReasonMaxDeg     Reason = "max_deg"   // drehen_bis_frei turned as far as allowed
+	ReasonLineLost   Reason = "line_lost" // linie_folgen_bis: the line ended or was lost
+	ReasonCrossing   Reason = "crossing"  // linie_folgen_bis reached a crossing
+	ReasonEmpty      Reason = "empty"     // rueckweg: the trip log was empty
 )
 
 // Cmd is sent from the server to a robot on lab/<id>/cmd.

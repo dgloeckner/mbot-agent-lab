@@ -306,7 +306,7 @@ show several texts at once, and `hw_screen` does the same. None of the following
 so the code assumes it until it is measured:
 
 - `show_label` accepts `index=`, and labels with different numbers are visible together.
-- There are at least 8 labels (numbers 0 to 7). The largest screen, the agent's `show_text`, has
+- There are at least 8 labels (numbers 0 to 7). The largest screen, the agent's `text_anzeigen`, has
   8: two in the status bar and six lines of text. `sim/tests/test_display.py` fails if a screen
   needs more.
 - `clear()` may or may not remove labels with a number above 0. `hw_screen` does not rely on it:
@@ -317,9 +317,9 @@ so the code assumes it until it is measured:
 1. Upload `robot/tools/hwcheck.py` alone (see [`development.md`](development.md), "Real robots").
    After the turns it shows three screens for 10 s each; the comment above `display_check` says
    what to look for on each.
-2. Upload the normal bundle, assign the robot to a team and let the agent call `show_text` with a
+2. Upload the normal bundle, assign the robot to a team and let the agent call `text_anzeigen` with a
    text of several lines, for example "Schoen, dass du da bist! Team Gallier gruesst dich :)".
-   The status bar and all four lines must be visible. Then call `show_text` with a short text:
+   The status bar and all four lines must be visible. Then call `text_anzeigen` with a short text:
    nothing of the long one may be left.
 
 ### Results

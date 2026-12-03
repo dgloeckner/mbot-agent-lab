@@ -31,7 +31,7 @@ const AllRobots = "alle"
 // Env is what a tool call needs to know about the calling agent.
 type Env struct {
 	TeamID   string
-	TaskID   string // the task of the run: remember and forget act on its notes
+	TaskID   string // the task of the run: merken and vergessen act on its notes
 	TeamName string
 	RunID    int64
 	MsgID    int64 // newest inbox message: provenance for notes
@@ -100,7 +100,7 @@ type Registry struct {
 	order []string
 
 	mu   sync.Mutex
-	says map[string][]time.Time // team -> recent say calls
+	says map[string][]time.Time // team -> recent nachricht_an_agenten calls
 }
 
 // NewRegistry creates the registry with all ready tools.
@@ -576,7 +576,7 @@ func (c *call) pick(keys ...string) map[string]any {
 }
 
 // sayHelp ends the answer to a say nobody got: what say is for and what to use instead.
-const sayHelp = "say erreicht nur die Agenten anderer Teams. Für das Display eures Roboters nimm show_text, für euer eigenes Team tell_team."
+const sayHelp = "nachricht_an_agenten erreicht nur die Agenten anderer Teams. Für das Display eures Roboters nimm text_anzeigen, für euer eigenes Team team_nachricht."
 
 // motionTimeout is the robot's limit per motion command plus two seconds.
 const motionTimeout = 22 * time.Second
@@ -593,22 +593,41 @@ func stopColorProp() map[string]any {
 // withAliases replaces argument values that have a clearer name by now.
 // Stored team tools and prompts written earlier may still say "any".
 func withAliases(args map[string]any) map[string]any {
-	if args["stop_on_color"] != "any" {
+	if args["stopp_farbe"] != "any" {
 		return args
 	}
 	out := make(map[string]any, len(args))
 	for k, v := range args {
 		out[k] = v
 	}
-	out["stop_on_color"] = "not_white"
+	out["stopp_farbe"] = "not_white"
 	return out
 }
 
-// blockedHelp explains the reasons blocked and tilted once, in the drive tool; the others refer to it.
-const blockedHelp = "reason blocked heißt: Der Roboter steckt fest. Er ist gegen etwas gestoßen, das der Abstandssensor nicht sieht (zu niedrig, näher als 5 cm, seitlich oder hinter ihm). blocked_by sagt, woran er es gemerkt hat: motor_power heißt, die Motoren brauchten deutlich mehr Kraft, als das Tempo verlangt, er drückt also gegen etwas, das nicht nachgibt, und die Räder drehen dabei durch; nose_up heißt, seine Nase hat sich gehoben, er klettert also auf etwas hinauf. driven_cm ist dann zu groß, weil durchdrehende Räder mitzählen. Fahr nicht noch einmal in dieselbe Richtung, sondern erst ein Stück in die Gegenrichtung (nach einer Vorwärtsfahrt zum Beispiel drive mit cm -10), dreh dich weg und nimm einen anderen Weg. reason tilted heißt: Der Roboter ist umgekippt oder wurde hochgehoben (mehr als 45 Grad geneigt); read_sensors zeigt mit tilted, ob er wieder steht."
+// blockedHelp explains the reasons blocked and tilted once, in the fahren tool; the others refer to it.
+const blockedHelp = "reason blocked heißt: Der Roboter steckt fest. Er ist gegen etwas gestoßen, das der Abstandssensor nicht sieht (zu niedrig, näher als 5 cm, seitlich oder hinter ihm). blocked_by sagt, woran er es gemerkt hat: motor_power heißt, die Motoren brauchten deutlich mehr Kraft, als das Tempo verlangt, er drückt also gegen etwas, das nicht nachgibt, und die Räder drehen dabei durch; nose_up heißt, seine Nase hat sich gehoben, er klettert also auf etwas hinauf. driven_cm ist dann zu groß, weil durchdrehende Räder mitzählen. Fahr nicht noch einmal in dieselbe Richtung, sondern erst ein Stück in die Gegenrichtung (nach einer Vorwärtsfahrt zum Beispiel fahren mit cm -10), dreh dich weg und nimm einen anderen Weg. reason tilted heißt: Der Roboter ist umgekippt oder wurde hochgehoben (mehr als 45 Grad geneigt); sensoren_lesen zeigt mit tilted, ob er wieder steht."
 
-// floorHelp explains the floor trace once, in the drive tool; the others refer to it.
+// floorHelp explains the floor trace once, in the fahren tool; the others refer to it.
 const floorHelp = "floor ist die Bodenspur: eine Liste aus [Position, Muster]. Die Position zählt ab Beginn der Bewegung, in cm beim Fahren (auch auf einer Kurve, entlang des Wegs), in Grad beim Drehen auf der Stelle. Das Muster sind vier Buchstaben für die vier Bodensonden von links nach rechts: w weiß, k schwarz, r rot, y gelb, g grün, b blau, ? unklar. Ein Eintrag gilt bis zum nächsten. Höchstens 20 Einträge; steht floor_truncated true dabei, fahre kürzere Strecken."
+
+// tempoRPM maps the speed words of the tools to the robot's wheel speed (RPM).
+// A tool without tempo keeps its own default.
+var tempoRPM = map[string]float64{"langsam": 20, "normal": 40, "schnell": 70}
+
+const tempoHelp = "Wie schnell er fährt: langsam ist genauer, schnell kommt früher an. Ohne Angabe das Standardtempo des Werkzeugs."
+
+func tempoProp() map[string]any {
+	return map[string]any{"type": "string", "enum": []string{"langsam", "normal", "schnell"}, "description": tempoHelp}
+}
+
+// tempoSpeed sets the robot's speed argument from tempo, if given.
+func (c *call) tempoSpeed(args map[string]any) {
+	if word, ok := c.args["tempo"].(string); ok {
+		if rpm, ok := tempoRPM[word]; ok {
+			args["speed"] = rpm
+		}
+	}
+}
 
 var ledColors = []string{"red", "green", "blue", "yellow", "purple", "cyan", "white", "orange", "off"}
 var robotEvents = []string{"obstacle_near", "obstacle_clear", "color_changed", "tilted", "button_a", "button_b", "clap", "battery_low"}
@@ -625,126 +644,146 @@ func static(props map[string]any) func(*Env) map[string]any {
 	}
 }
 
+// robotDirection and robotScanFace translate the agent's words to the robot's values.
+var robotDirection = map[string]string{"links": "left", "rechts": "right"}
+var robotScanFace = map[string]string{"freieste": "best", "start": "start"}
+
+// passAs copies agent arguments into a command under the robot's names: pairs
+// of robot name and agent name. An argument the agent did not give stays out.
+func (c *call) passAs(out map[string]any, pairs ...string) map[string]any {
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if v, ok := c.args[pairs[i+1]]; ok {
+			out[pairs[i]] = v
+		}
+	}
+	return out
+}
+
 func builtins() []*tool {
 	return []*tool{
 		{
-			name:   "drive",
+			name:   "fahren",
 			manual: true, ends: []string{"done"},
 			desc:     "Fährt geradeaus um cm Zentimeter, negative Werte fahren rückwärts. Vorwärts hält er von selbst vor einem Hindernis an (reason obstacle). Hinten hat er keinen Sensor: rückwärts fährt er blind, auch gegen eine Wand, also nur dorthin, wo sicher frei ist, etwa ein Stück auf dem Weg zurück, den er gerade gekommen ist. Ergebnis: driven_cm, reason (done, obstacle, blocked, stopped, tilted, timeout), floor und min_distance_cm. " + blockedHelp + " " + floorHelp,
-			props:    static(map[string]any{"cm": map[string]any{"type": "number", "minimum": -300, "maximum": 300}, "speed": map[string]any{"type": "number", "minimum": 5, "maximum": 80, "description": "Umdrehungen pro Minute, Standard 40."}}),
+			props:    static(map[string]any{"cm": map[string]any{"type": "number", "minimum": -300, "maximum": 300}, "tempo": tempoProp()}),
 			required: []string{"cm"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
 				args := map[string]any{"cm": c.num("cm", 0)}
-				if v, ok := c.args["speed"]; ok {
-					args["speed"] = v
-				}
+				c.tempoSpeed(args)
 				return c.command(ctx, c.robots[0], "drive", args, motionTimeout)
 			},
 		},
 		{
-			name:   "turn",
+			name:   "drehen",
 			manual: true, ends: []string{"done"},
-			desc:     "Dreht auf der Stelle um degrees Grad. Positiv dreht nach rechts, negativ nach links. Beim Drehen prüft er keine Hindernisse; dicht an einer Wand kann er sie mit einer Ecke streifen. Bleibt er dabei hängen, endet er mit reason blocked (wie bei drive). Ergebnis: turned_deg, reason und floor (wie bei drive, Position in Grad).",
-			props:    static(map[string]any{"degrees": map[string]any{"type": "number", "minimum": -720, "maximum": 720}}),
-			required: []string{"degrees"}, robot: robotOne,
+			desc:     "Dreht auf der Stelle um grad Grad. Positiv dreht nach rechts, negativ nach links. Beim Drehen prüft er keine Hindernisse; dicht an einer Wand kann er sie mit einer Ecke streifen. Bleibt er dabei hängen, endet er mit reason blocked (wie bei fahren). Ergebnis: turned_deg, reason und floor (wie bei fahren, Position in Grad).",
+			props:    static(map[string]any{"grad": map[string]any{"type": "number", "minimum": -720, "maximum": 720}}),
+			required: []string{"grad"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				return c.command(ctx, c.robots[0], "turn", map[string]any{"deg": c.num("degrees", 0)}, motionTimeout)
+				return c.command(ctx, c.robots[0], "turn", map[string]any{"deg": c.num("grad", 0)}, motionTimeout)
 			},
 		},
 		{
-			name:   "drive_arc",
+			name:   "kurve_fahren",
 			manual: true, ends: []string{"done", "color"},
-			desc: "Fährt vorwärts eine Kurve auf einem Kreis mit dem Radius radius_cm (gemessen bis zur Kreismitte). degrees sagt, wie weit sich die Fahrtrichtung dabei dreht: 360 ist ein ganzer Kreis, 180 ein Halbkreis, 90 eine Viertelkurve. Positiv ist eine Rechtskurve, negativ eine Linkskurve. Mit stop_on_color hält er vorher an, sobald die Bodenfarbe erscheint (reason color), wie bei drive_until; mit change am ersten Farbwechsel. Hält von selbst bei einem Hindernis an; steckt er fest, endet er mit reason blocked (wie bei drive). Nach 20 Sekunden ist Schluss (reason timeout); mit Standardtempo schafft er darin etwa 2,5 m, größere Kreise also in Teilen oder schneller fahren. Ergebnis: turned_deg, driven_cm, reason (done, color, obstacle, blocked, stopped, tilted, timeout), color, floor (wie bei drive, Position in cm entlang der Kurve), min_distance_cm und stop_color_reached false, wenn stop_on_color verlangt war und nicht kam.",
+			desc: "Fährt vorwärts eine Kurve auf einem Kreis mit dem Radius radius_cm (gemessen bis zur Kreismitte). grad sagt, wie weit sich die Fahrtrichtung dabei dreht: 360 ist ein ganzer Kreis, 180 ein Halbkreis, 90 eine Viertelkurve. Positiv ist eine Rechtskurve, negativ eine Linkskurve. Mit stopp_farbe hält er vorher an, sobald die Bodenfarbe erscheint (reason color), wie bei fahren_bis; mit change am ersten Farbwechsel. Hält von selbst bei einem Hindernis an; steckt er fest, endet er mit reason blocked (wie bei fahren). Nach 20 Sekunden ist Schluss (reason timeout); mit Standardtempo schafft er darin etwa 2,5 m, größere Kreise also in Teilen oder schneller fahren. Ergebnis: turned_deg, driven_cm, reason (done, color, obstacle, blocked, stopped, tilted, timeout), color, floor (wie bei fahren, Position in cm entlang der Kurve), min_distance_cm und stop_color_reached false, wenn stopp_farbe verlangt war und nicht kam.",
 			props: static(map[string]any{
-				"radius_cm":     map[string]any{"type": "number", "minimum": 10, "maximum": 200},
-				"degrees":       map[string]any{"type": "number", "minimum": -720, "maximum": 720},
-				"stop_on_color": stopColorProp(),
-				"speed":         map[string]any{"type": "number", "minimum": 5, "maximum": 80, "description": "Umdrehungen pro Minute, Standard 40."},
+				"radius_cm":   map[string]any{"type": "number", "minimum": 10, "maximum": 200, "description": "Abstand bis zur Kreismitte in cm."},
+				"grad":        map[string]any{"type": "number", "minimum": -720, "maximum": 720, "description": "Wie weit sich die Fahrtrichtung dreht; positiv rechts."},
+				"stopp_farbe": stopColorProp(),
+				"tempo":       tempoProp(),
 			}),
-			required: []string{"radius_cm", "degrees"}, robot: robotOne,
+			required: []string{"radius_cm", "grad"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				args := c.pick("radius_cm", "stop_on_color", "speed")
-				args["deg"] = c.num("degrees", 0)
+				args := c.passAs(map[string]any{}, "radius_cm", "radius_cm", "stop_on_color", "stopp_farbe")
+				c.tempoSpeed(args)
+				args["deg"] = c.num("grad", 0)
 				return c.colorMotion(ctx, "drive_arc", args)
 			},
 		},
 		{
-			name:   "drive_until",
+			name:   "fahren_bis",
 			manual: true, ends: []string{"wall", "color", "obstacle", "max_cm"},
-			desc: "Fährt geradeaus, bis eine Wand näher als stop_below_cm ist (reason wall), die Bodenfarbe stop_on_color erscheint (reason color) oder max_cm gefahren sind (reason max_cm). Vor einem Hindernis hält er immer von selbst an (reason obstacle), auch ohne stop_below_cm. Steckt er fest, endet er mit reason blocked (wie bei drive). Für stop_on_color gibt es Farbnamen, not_white (jede Farbe außer Weiß) und change (der erste Farbwechsel, egal von welcher Farbe aus: nimm change für \"fahre, bis sich die Bodenfarbe ändert\"); die Einzelheiten stehen am Parameter. Der Roboter prüft das selbst mit geglätteten Messwerten. Ergebnis: driven_cm, reason, distance_cm, color, floor (wie bei drive), min_distance_cm und stop_color_reached false, wenn stop_on_color verlangt war und die Fahrt aus einem anderen Grund endete: Dann ist das Ziel nicht erreicht.",
+			desc: "Fährt geradeaus, bis eine Wand näher als stopp_wand_cm ist (reason wall), die Bodenfarbe stopp_farbe erscheint (reason color) oder hoechstens_cm gefahren sind (reason max_cm). Ohne stopp_wand_cm hält er nur vor Hindernissen oder der Farbe an. Vor einem Hindernis hält er immer von selbst an (reason obstacle), auch ohne stopp_wand_cm. Steckt er fest, endet er mit reason blocked (wie bei fahren). Für stopp_farbe gibt es Farbnamen, not_white (jede Farbe außer Weiß) und change (der erste Farbwechsel, egal von welcher Farbe aus: nimm change für \"fahre, bis sich die Bodenfarbe ändert\"); die Einzelheiten stehen am Parameter. Der Roboter prüft das selbst mit geglätteten Messwerten. Ergebnis: driven_cm, reason, distance_cm, color, floor (wie bei fahren), min_distance_cm und stop_color_reached false, wenn stopp_farbe verlangt war und die Fahrt aus einem anderen Grund endete: Dann ist das Ziel nicht erreicht.",
 			props: static(map[string]any{
-				"max_cm":        map[string]any{"type": "number", "minimum": 1, "maximum": 300},
-				"stop_below_cm": map[string]any{"type": "number", "minimum": 3, "maximum": 100},
-				"stop_on_color": stopColorProp(),
-				"speed":         map[string]any{"type": "number", "minimum": 5, "maximum": 80},
+				"hoechstens_cm": map[string]any{"type": "number", "minimum": 1, "maximum": 300, "description": "Höchstens so weit fahren, in cm."},
+				"stopp_wand_cm": map[string]any{"type": "number", "minimum": 3, "maximum": 100, "description": "Anhalten, sobald der Abstand nach vorn kleiner ist, in cm."},
+				"stopp_farbe":   stopColorProp(),
+				"tempo":         tempoProp(),
 			}),
-			required: []string{"max_cm"}, robot: robotOne,
+			required: []string{"hoechstens_cm"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				args := map[string]any{"max_cm": c.num("max_cm", 0)}
-				for _, k := range []string{"stop_below_cm", "stop_on_color", "speed"} {
-					if v, ok := c.args[k]; ok {
-						args[k] = v
-					}
-				}
+				args := c.passAs(map[string]any{"max_cm": c.num("hoechstens_cm", 0)}, "stop_below_cm", "stopp_wand_cm", "stop_on_color", "stopp_farbe")
+				c.tempoSpeed(args)
 				return c.colorMotion(ctx, "drive_until", args)
 			},
 		},
 		{
-			name:   "turn_until_clear",
+			name:   "drehen_bis_frei",
 			manual: true, ends: []string{"clear", "max_deg"},
-			desc: "Dreht auf der Stelle in direction (left oder right), mindestens min_deg, und weiter, bis vorne mindestens min_cm frei sind (reason clear), höchstens max_deg (reason max_deg). Der Roboter entscheidet das selbst mit geglätteten Messwerten. Ergebnis: turned_deg (positiv ist rechts), distance_cm und floor (wie bei drive, Position in Grad).",
+			desc: "Dreht auf der Stelle nach richtung (links oder rechts), mindestens min_grad, und weiter, bis vorne mindestens min_frei_cm frei sind (reason clear), höchstens max_grad (reason max_deg). Der Roboter entscheidet das selbst mit geglätteten Messwerten. Ergebnis: turned_deg (positiv ist rechts, also bei links negativ), distance_cm und floor (wie bei fahren, Position in Grad).",
 			props: static(map[string]any{
-				"direction": map[string]any{"type": "string", "enum": []string{"left", "right"}},
-				"min_cm":    map[string]any{"type": "number", "minimum": 10, "maximum": 200, "description": "Freier Weg nach vorn, Standard 40."},
-				"min_deg":   map[string]any{"type": "number", "minimum": 0, "maximum": 180, "description": "Mindestens so weit drehen, Standard 20."},
-				"max_deg":   map[string]any{"type": "number", "minimum": 10, "maximum": 720, "description": "Höchstens so weit drehen, Standard 360."},
+				"richtung":    map[string]any{"type": "string", "enum": []string{"links", "rechts"}},
+				"min_frei_cm": map[string]any{"type": "number", "minimum": 10, "maximum": 200, "description": "Freier Weg nach vorn, Standard 40."},
+				"min_grad":    map[string]any{"type": "number", "minimum": 0, "maximum": 180, "description": "Mindestens so weit drehen, auch wenn schon frei ist. Standard 20."},
+				"max_grad":    map[string]any{"type": "number", "minimum": 10, "maximum": 720, "description": "Höchstens so weit drehen, Standard 360."},
 			}),
-			required: []string{"direction"}, robot: robotOne,
+			required: []string{"richtung"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				return c.command(ctx, c.robots[0], "turn_until_clear", c.pick("direction", "min_cm", "min_deg", "max_deg"), motionTimeout)
+				args := map[string]any{}
+				if word := c.str("richtung"); word != "" {
+					args["direction"] = robotDirection[word]
+				}
+				return c.command(ctx, c.robots[0], "turn_until_clear", c.passAs(args, "min_cm", "min_frei_cm", "min_deg", "min_grad", "max_deg", "max_grad"), motionTimeout)
 			},
 		},
 		{
-			name:   "scan",
+			name:   "umschauen",
 			manual: true, ends: []string{"done"},
-			desc: "Schaut sich um: dreht von from_deg bis to_deg (relativ zur aktuellen Richtung, positiv ist rechts), misst dabei in Schritten von step_deg und dreht sich danach in die freieste Richtung (face best) oder zurück (face start). Ergebnis: profile als Liste [Winkel, cm], best_deg, best_cm, turned_deg.",
+			desc: "Schaut sich um: dreht von von_grad bis bis_grad (relativ zur aktuellen Richtung, positiv ist rechts), misst dabei in Schritten von schritt_grad und dreht sich danach in die freieste Richtung (ausrichten freieste) oder wieder in die Startrichtung (ausrichten start). Ergebnis: profile als Liste [Winkel, cm], best_deg, best_cm, turned_deg.",
 			props: static(map[string]any{
-				"from_deg": map[string]any{"type": "number", "minimum": -180, "maximum": 180, "description": "Standard -90."},
-				"to_deg":   map[string]any{"type": "number", "minimum": -180, "maximum": 180, "description": "Standard 90."},
-				"step_deg": map[string]any{"type": "number", "minimum": 10, "maximum": 45, "description": "Standard 15."},
-				"face":     map[string]any{"type": "string", "enum": []string{"best", "start"}},
+				"von_grad":     map[string]any{"type": "number", "minimum": -180, "maximum": 180, "description": "Standard -90."},
+				"bis_grad":     map[string]any{"type": "number", "minimum": -180, "maximum": 180, "description": "Standard 90."},
+				"schritt_grad": map[string]any{"type": "number", "minimum": 10, "maximum": 45, "description": "Standard 15."},
+				"ausrichten":   map[string]any{"type": "string", "enum": []string{"freieste", "start"}, "description": "Wohin er sich danach dreht: in die freieste Richtung oder zurück zum Start. Standard freieste."},
 			}),
 			robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				return c.command(ctx, c.robots[0], "scan", c.pick("from_deg", "to_deg", "step_deg", "face"), motionTimeout)
+				args := c.passAs(map[string]any{}, "from_deg", "von_grad", "to_deg", "bis_grad", "step_deg", "schritt_grad")
+				if word := c.str("ausrichten"); word != "" {
+					args["face"] = robotScanFace[word]
+				}
+				return c.command(ctx, c.robots[0], "scan", args, motionTimeout)
 			},
 		},
 		{
-			name:   "follow_line_until",
+			name:   "linie_folgen_bis",
 			manual: true, ends: []string{"color", "crossing", "max_cm"},
-			desc: "Folgt einer Linie auf dem Boden und lenkt dabei selbst. Endet an der Farbe stop_on_color (reason color, zählt wie bei drive_until; change hält an der nächsten Farbmarke, weil die Sonden Schwarz und Weiß schon beim Start sehen), an einer Kreuzung (reason crossing, abschaltbar mit stop_at_crossing false), wenn die Linie aufhört (reason line_lost) oder nach max_cm (reason max_cm). Vor einem Hindernis hält er von selbst an (reason obstacle); steckt er fest, endet er mit reason blocked (wie bei drive). Ergebnis: driven_cm, reason, color, floor (wie bei drive) und stop_color_reached false, wenn stop_on_color verlangt war und nicht kam.",
+			desc: "Folgt einer Linie auf dem Boden und lenkt dabei selbst. Endet an der Farbe stopp_farbe (reason color, zählt wie bei fahren_bis; change hält an der nächsten Farbmarke, weil die Sonden Schwarz und Weiß schon beim Start sehen), an einer Kreuzung (reason crossing, abschaltbar mit an_kreuzung_halten false), wenn die Linie aufhört (reason line_lost) oder nach hoechstens_cm (reason max_cm). Vor einem Hindernis hält er von selbst an (reason obstacle); steckt er fest, endet er mit reason blocked (wie bei fahren). Ergebnis: driven_cm, reason, color, floor (wie bei fahren) und stop_color_reached false, wenn stopp_farbe verlangt war und nicht kam.",
 			props: static(map[string]any{
-				"max_cm":           map[string]any{"type": "number", "minimum": 1, "maximum": 300},
-				"stop_on_color":    stopColorProp(),
-				"stop_at_crossing": map[string]any{"type": "boolean", "description": "Standard true."},
-				"speed":            map[string]any{"type": "number", "minimum": 10, "maximum": 60, "description": "Standard 30."},
+				"hoechstens_cm":      map[string]any{"type": "number", "minimum": 1, "maximum": 300},
+				"stopp_farbe":        stopColorProp(),
+				"an_kreuzung_halten": map[string]any{"type": "boolean", "description": "Bei einer Kreuzung anhalten. Standard true."},
+				"tempo":              tempoProp(),
 			}),
-			required: []string{"max_cm"}, robot: robotOne,
+			required: []string{"hoechstens_cm"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				return c.colorMotion(ctx, "follow_line_until", c.pick("max_cm", "stop_on_color", "stop_at_crossing", "speed"))
+				args := c.passAs(map[string]any{}, "max_cm", "hoechstens_cm", "stop_on_color", "stopp_farbe", "stop_at_crossing", "an_kreuzung_halten")
+				c.tempoSpeed(args)
+				return c.colorMotion(ctx, "follow_line_until", args)
 			},
 		},
 		{
-			name:   "retrace_path",
+			name:   "rueckweg",
 			manual: true, ends: []string{"done", "empty"},
-			desc:  "Fährt den ganzen gespeicherten Weg zurück bis zu seinem Anfang, nicht nur das letzte Stück: dreht sich um und fährt die gespeicherten Strecken und Drehungen in umgekehrter Reihenfolge ab, vorwärts, damit er Hindernisse sieht. Der Weg zählt seit Beginn dieses Laufs (oder seit dem letzten retrace_path), frühere Läufe gehören nicht dazu. Der Roboter fährt dabei gerade Strecken und folgt keiner Linie. Am Ende steht er am Anfang und schaut in die Richtung, aus der er gekommen ist. Ergebnis: segments (abgefahrene Wegstücke), driven_cm (bei diesem Aufruf gefahrene Strecke ohne Drehungen), distance_cm (Abstand nach vorn am Ende, keine Strecke) und reason: done, empty (kein Weg gespeichert), obstacle, blocked (steckt fest, wie bei drive), stopped, tilted oder timeout (nach 20 Sekunden). Bei einem Abbruch bleibt der Rest gespeichert, ein neuer Aufruf fährt von dort weiter.",
+			desc:  "Fährt den Weg zurück, den er seit Laufbeginn gefahren ist (oder seit dem letzten vollständigen Rückweg). Er geht die gespeicherten Strecken und Drehungen in umgekehrter Reihenfolge durch und fährt jede Strecke vorwärts, damit er Hindernisse sieht. Gerade Strecken fährt er genau zurück; eine Kurve fährt er als gerade Sehne zurück. Eine Linienfahrt ist als gerade Strecke gespeichert und kommt deshalb nicht auf der Linie zurück. Am Ende steht er am Start; war die erste Strecke eine Vorwärtsfahrt, ist er dabei um 180 Grad zu seiner Startrichtung gedreht. Ergebnis: segments (abgefahrene Wegstücke), driven_cm (bei diesem Aufruf gefahrene Strecke ohne Drehungen), distance_cm (Abstand nach vorn am Ende, keine Strecke) und reason: done, empty (kein Weg gespeichert), obstacle, blocked (steckt fest, wie bei fahren), stopped, tilted oder timeout (nach 20 Sekunden). Bei einem Abbruch bleibt der Rest gespeichert, ein neuer Aufruf fährt von dort weiter.",
 			robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
 				return c.command(ctx, c.robots[0], "retrace_path", nil, motionTimeout)
 			},
 		},
 		{
-			name: "stop", desc: "Hält sofort an. Mit robot \"alle\" halten alle eure Roboter an.",
+			name: "anhalten", desc: "Hält sofort an. Mit robot \"alle\" halten alle eure Roboter an.",
 			manual: false, ends: []string{"done"},
 			robot: robotAll,
 			run: func(ctx context.Context, c *call) any {
@@ -762,7 +801,7 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name: "read_sensors", desc: "Liest den aktuellen Zustand: distance_cm (Abstand nach vorn), floor (Muster unter den vier Bodensonden von links nach rechts, Buchstaben wie bei drive), color (Boden), line, yaw (Richtung in Grad), battery, tilted, skill.",
+			name: "sensoren_lesen", desc: "Liest den aktuellen Zustand: distance_cm (Abstand nach vorn), floor (Muster unter den vier Bodensonden von links nach rechts, Buchstaben wie bei fahren), color (Boden), line, yaw (Richtung in Grad), battery, tilted, skill.",
 			manual: true, ends: []string{"done"},
 			robot: robotOne,
 			run: func(_ context.Context, c *call) any {
@@ -772,7 +811,7 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name: "list_robots", desc: "Listet alle Roboter eures Teams mit Name, Verbindung, Akku und Zustand.",
+			name: "roboter_liste", desc: "Listet alle Roboter eures Teams mit Name, Verbindung, Akku und Zustand.",
 			manual: false, ends: []string{"done"},
 			run: func(_ context.Context, c *call) any {
 				var list []any
@@ -783,17 +822,17 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name:   "wait_for",
+			name:   "warten_auf",
 			manual: true, ends: []string{"timeout"},
-			desc: "Wartet, bis einer eurer Roboter das Ereignis event meldet, höchstens timeout_s Sekunden. Ergebnis: event, robot, data oder reason timeout.",
+			desc: "Wartet, bis einer eurer Roboter das Ereignis ereignis meldet, höchstens hoechstens_s Sekunden. Gezählt werden nur Ereignisse ab diesem Aufruf. Ergebnis: event, robot, data oder reason timeout.",
 			props: static(map[string]any{
-				"event":     map[string]any{"type": "string", "enum": robotEvents},
-				"timeout_s": map[string]any{"type": "number", "minimum": 1, "maximum": 60},
+				"ereignis":     map[string]any{"type": "string", "enum": robotEvents, "description": "obstacle_near: Hindernis unter 15 cm vorn. obstacle_clear: vorn wieder über 20 cm frei. color_changed: neue Bodenfarbe (data: color, previous). tilted: umgekippt oder hochgehoben. button_a, button_b: Knopf gedrückt. clap: Klatschen. battery_low: Akku unter 15 Prozent."},
+				"hoechstens_s": map[string]any{"type": "number", "minimum": 1, "maximum": 60},
 			}),
-			required: []string{"event", "timeout_s"},
+			required: []string{"ereignis", "hoechstens_s"},
 			run: func(ctx context.Context, c *call) any {
-				kind := c.str("event")
-				timeout := time.Duration(max(1, min(60, c.num("timeout_s", 10)))) * time.Second
+				kind := c.str("ereignis")
+				timeout := time.Duration(max(1, min(60, c.num("hoechstens_s", 10)))) * time.Second
 				ch := make(chan robots.Event, 16)
 				c.r.Robots.Subscribe(ch)
 				defer c.r.Robots.Unsubscribe(ch)
@@ -821,17 +860,17 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name:   "set_leds",
+			name:   "licht",
 			manual: true, ends: []string{"done"}, quiet: true,
 			desc:     "Schaltet die Lichter des Roboters in einer Farbe.",
-			props:    static(map[string]any{"color": map[string]any{"type": "string", "enum": ledColors}}),
-			required: []string{"color"}, robot: robotOne,
+			props:    static(map[string]any{"farbe": map[string]any{"type": "string", "enum": ledColors}}),
+			required: []string{"farbe"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				return c.command(ctx, c.robots[0], "set_leds", map[string]any{"color": c.str("color")}, 3*time.Second)
+				return c.command(ctx, c.robots[0], "set_leds", map[string]any{"color": c.str("farbe")}, 3*time.Second)
 			},
 		},
 		{
-			name:   "show_text",
+			name:   "text_anzeigen",
 			manual: true, ends: []string{"done"}, quiet: true,
 			desc:     "Zeigt einen kurzen Text (höchstens 60 Zeichen) auf dem Display des Roboters.",
 			props:    static(map[string]any{"text": map[string]any{"type": "string", "maxLength": 60}}),
@@ -841,17 +880,17 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name:   "play_sound",
+			name:   "ton_abspielen",
 			manual: true, ends: []string{"done"}, quiet: true,
 			desc:     "Spielt einen kurzen Ton.",
-			props:    static(map[string]any{"name": map[string]any{"type": "string", "enum": []string{"hello", "yeah", "wow", "laugh", "sad", "surprised", "beeps"}}}),
-			required: []string{"name"}, robot: robotOne,
+			props:    static(map[string]any{"ton": map[string]any{"type": "string", "enum": []string{"hello", "yeah", "wow", "laugh", "sad", "surprised", "beeps"}}}),
+			required: []string{"ton"}, robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
-				return c.command(ctx, c.robots[0], "play_sound", map[string]any{"name": c.str("name")}, 3*time.Second)
+				return c.command(ctx, c.robots[0], "play_sound", map[string]any{"name": c.str("ton")}, 3*time.Second)
 			},
 		},
 		{
-			name: "identify", desc: "Lässt den Roboter einige Sekunden blinken und piepen, damit Menschen ihn finden.",
+			name: "blinken", desc: "Lässt den Roboter einige Sekunden blinken und piepen, damit Menschen ihn finden.",
 			manual: true, ends: []string{"done"}, quiet: true,
 			robot: robotOne,
 			run: func(ctx context.Context, c *call) any {
@@ -859,19 +898,18 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name:   "say",
+			name:   "nachricht_an_agenten",
 			manual: false, ends: []string{"done"},
-			desc: "Schickt dem Agenten eines anderen Teams eine Nachricht, mit \"alle\" den Agenten aller anderen Teams. Das ist keine Sprachausgabe und erreicht nicht euer eigenes Team: Für das Display eures Roboters nimm show_text, für euer Team tell_team. Der Text erscheint auch auf dem Display eures Roboters. Höchstens 60 Zeichen. Ergebnis: delivered, die Teams, deren Agent die Nachricht bekommen hat. Läuft gerade kein Agent eines anderen Teams, bekommt sie niemand (ok false).",
+			desc: "Schickt dem Agenten eines anderen Teams eine Nachricht, mit an \"alle\" den Agenten aller anderen Teams. Das ist keine Sprachausgabe und erreicht nicht euer eigenes Team: Für das Display eures Roboters nimm text_anzeigen, für euer Team team_nachricht. Der Text erscheint auch auf dem Display eures Roboters. Höchstens 60 Zeichen. Ergebnis: delivered, die Teams, deren Agent die Nachricht bekommen hat. Läuft gerade kein Agent eines anderen Teams, bekommt sie niemand (ok false).",
 			props: func(env *Env) map[string]any {
 				to := append(append([]string(nil), env.Agents...), AllRobots)
 				sort.Strings(to[:len(to)-1])
 				return map[string]any{
-					"to":      map[string]any{"type": "string", "enum": to, "description": "Name des anderen Teams oder \"alle\"."},
-					"text":    map[string]any{"type": "string", "maxLength": 60},
-					"emotion": map[string]any{"type": "string", "enum": []string{"freundlich", "aufgeregt", "traurig", "wütend"}},
+					"an":   map[string]any{"type": "string", "enum": to, "description": "Name des anderen Teams oder \"alle\"."},
+					"text": map[string]any{"type": "string", "maxLength": 60},
 				}
 			},
-			required: []string{"to", "text"},
+			required: []string{"an", "text"},
 			run: func(ctx context.Context, c *call) any {
 				if c.env.Say == nil {
 					return fail("Reden ist gerade nicht möglich.")
@@ -884,7 +922,7 @@ func builtins() []*tool {
 					_ = c.command(ctx, rb, "show_text", map[string]any{"text": text}, 2*time.Second)
 					break // the first robot is the speaker
 				}
-				to := c.str("to")
+				to := c.str("an")
 				if delivered := c.env.Say(to, text); len(delivered) > 0 {
 					return map[string]any{"ok": true, "delivered": delivered}
 				}
@@ -897,20 +935,20 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name:   "tell_team",
+			name:   "team_nachricht",
 			manual: false, ends: []string{"done"},
-			desc:     "Schreibt eurem Team eine Nachricht ins Protokoll.",
+			desc:     "Schreibt eurem Team eine Nachricht ins Protokoll. Höchstens 300 Zeichen; der Agent bekommt darauf keine Antwort.",
 			props:    static(map[string]any{"text": map[string]any{"type": "string", "maxLength": 300}}),
 			required: []string{"text"},
 			run: func(_ context.Context, c *call) any {
-				c.r.Hub.Publish(c.env.TeamID, live.LogEntry{Source: live.SourceAgent, Kind: "tell_team", Text: clampRunes(c.str("text"), 300)})
+				c.r.Hub.Publish(c.env.TeamID, live.LogEntry{Source: live.SourceAgent, Kind: "team_nachricht", Text: clampRunes(c.str("text"), 300)})
 				return map[string]any{"ok": true}
 			},
 		},
 		{
-			name:   "remember",
+			name:   "merken",
 			manual: false, ends: []string{"done"},
-			desc:     "Legt eine Notiz an. Notizen siehst du in jeder Runde, auch in späteren Läufen. Höchstens 200 Zeichen.",
+			desc:     "Legt eine Notiz an. Notizen siehst du in jeder Runde, auch in späteren Läufen. Höchstens 200 Zeichen, höchstens 20 Notizen.",
 			props:    static(map[string]any{"text": map[string]any{"type": "string", "maxLength": 200}}),
 			required: []string{"text"},
 			run: func(ctx context.Context, c *call) any {
@@ -919,7 +957,7 @@ func builtins() []*tool {
 					return fail("Notizen sind gerade nicht erreichbar.")
 				}
 				if len(existing) >= maxNotes {
-					return fail("Es gibt schon %d Notizen. Lösche zuerst eine mit forget.", maxNotes)
+					return fail("Es gibt schon %d Notizen. Lösche zuerst eine mit vergessen.", maxNotes)
 				}
 				n, err := c.r.Store.AddNoteFrom(ctx, c.env.pair(), clampRunes(c.str("text"), 200), "agent", c.env.RunID, c.env.MsgID)
 				if err != nil {
@@ -932,13 +970,13 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name:   "forget",
+			name:   "vergessen",
 			manual: false, ends: []string{"done"},
-			desc:     "Löscht eine Notiz anhand ihrer Nummer.",
-			props:    static(map[string]any{"note_id": map[string]any{"type": "integer"}}),
-			required: []string{"note_id"},
+			desc:     "Löscht eine Notiz anhand ihrer Nummer notiz_nr. Die Nummer steht in eckigen Klammern vor der Notiz, zum Beispiel [3].",
+			props:    static(map[string]any{"notiz_nr": map[string]any{"type": "integer"}}),
+			required: []string{"notiz_nr"},
 			run: func(ctx context.Context, c *call) any {
-				id := int64(c.num("note_id", 0))
+				id := int64(c.num("notiz_nr", 0))
 				if err := c.r.Store.DeleteNote(ctx, c.env.pair(), id); err != nil {
 					return fail("Diese Notiz gibt es nicht.")
 				}
@@ -949,14 +987,14 @@ func builtins() []*tool {
 			},
 		},
 		{
-			name:   "finish",
+			name:   "beenden",
 			manual: false, ends: []string{"done"},
-			desc:     "Beendet den Lauf. report ist dein ehrlicher Bericht an das Team: was du getan hast und ob die Aufgabe gelöst ist.",
-			props:    static(map[string]any{"report": map[string]any{"type": "string", "maxLength": 1000}}),
-			required: []string{"report"},
+			desc:     "Beendet den Lauf. bericht ist dein ehrlicher Bericht an das Team: was du getan hast und ob die Aufgabe gelöst ist.",
+			props:    static(map[string]any{"bericht": map[string]any{"type": "string", "maxLength": 1000}}),
+			required: []string{"bericht"},
 			run: func(_ context.Context, c *call) any {
 				if c.env.Finish != nil {
-					c.env.Finish(clampRunes(c.str("report"), 1000))
+					c.env.Finish(clampRunes(c.str("bericht"), 1000))
 				}
 				return map[string]any{"ok": true}
 			},

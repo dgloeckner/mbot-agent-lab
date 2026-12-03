@@ -103,12 +103,12 @@ func call(id, tool, args string) string {
 func TestSequenceOfThreeCalls(t *testing.T) {
 	f := &fake{}
 	var events []string
-	res := Run(context.Background(), prog(t, `[`+call("a", "drive", `{"cm":20}`)+`,`+call("b", "turn", `{"degrees":90}`)+`,`+call("c", "read_sensors", `{}`)+`]`), f,
+	res := Run(context.Background(), prog(t, `[`+call("a", "fahren", `{"cm":20}`)+`,`+call("b", "drehen", `{"grad":90}`)+`,`+call("c", "sensoren_lesen", `{}`)+`]`), f,
 		Options{Observe: func(e Event) { events = append(events, e.Phase+":"+e.Block) }})
 	if res.End != EndDone || !res.OK || res.Steps != 3 {
 		t.Errorf("result = %+v", res)
 	}
-	if got := f.log(); got != `drive{"cm":20} turn{"degrees":90} read_sensors` {
+	if got := f.log(); got != `fahren{"cm":20} drehen{"grad":90} sensoren_lesen` {
 		t.Errorf("calls = %s", got)
 	}
 	if strings.Join(events, " ") != "before:a after:a before:b after:b before:c after:c" {
@@ -123,7 +123,7 @@ func TestRepeat(t *testing.T) {
 	for _, n := range []int{1, 4, 20} {
 		f := &fake{}
 		var rounds []int
-		res := Run(context.Background(), prog(t, fmt.Sprintf(`[{"id":"r","type":"repeat","times":%d,"body":[`+call("d", "drive", `{"cm":10}`)+`]}]`, n)), f,
+		res := Run(context.Background(), prog(t, fmt.Sprintf(`[{"id":"r","type":"repeat","times":%d,"body":[`+call("d", "fahren", `{"cm":10}`)+`]}]`, n)), f,
 			Options{Observe: func(e Event) {
 				if e.Phase == PhaseAfter {
 					rounds = append(rounds, e.Round)
@@ -133,7 +133,7 @@ func TestRepeat(t *testing.T) {
 			t.Errorf("repeat %d: %+v rounds %v", n, res, rounds)
 		}
 	}
-	p, _ := Parse([]byte(`{"name":"zu_oft","body":[{"id":"r","type":"repeat","times":21,"body":[` + call("d", "drive", `{"cm":10}`) + `]}]}`))
+	p, _ := Parse([]byte(`{"name":"zu_oft","body":[{"id":"r","type":"repeat","times":21,"body":[` + call("d", "fahren", `{"cm":10}`) + `]}]}`))
 	if problems := Validate(p, registry()); len(problems) != 1 || problems[0].Block != "r" || !strings.Contains(problems[0].Text, "1 bis 20") {
 		t.Errorf("repeat 21: %+v", problems)
 	}
@@ -141,7 +141,7 @@ func TestRepeat(t *testing.T) {
 
 func TestRepeatUntilNeverTrueEndsAtTheRoundLimit(t *testing.T) {
 	f := &fake{}
-	res := Run(context.Background(), prog(t, `[{"id":"u","type":"repeat_until","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"color"},"body":[`+call("d", "drive", `{"cm":10}`)+`]}]`), f, Options{})
+	res := Run(context.Background(), prog(t, `[{"id":"u","type":"repeat_until","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"color"},"body":[`+call("d", "fahren", `{"cm":10}`)+`]}]`), f, Options{})
 	if res.End != EndLimit || res.Steps != 50 || res.Block != "u" || !strings.Contains(res.Error, "50 Runden") {
 		t.Errorf("result = %+v", res)
 	}
@@ -151,9 +151,9 @@ func TestIf(t *testing.T) {
 	ifProg := func(op string, not bool, withElse bool) *Program {
 		els := ""
 		if withElse {
-			els = `,"else":[` + call("e", "turn", `{"degrees":-90}`) + `]`
+			els = `,"else":[` + call("e", "drehen", `{"grad":-90}`) + `]`
 		}
-		return prog(t, `[`+call("d", "drive_until", `{"max_cm":100}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"`+op+`","value":"wall","not":`+fmt.Sprint(not)+`},"body":[`+call("t", "turn", `{"degrees":90}`)+`]`+els+`}]`)
+		return prog(t, `[`+call("d", "fahren_bis", `{"hoechstens_cm":100}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"`+op+`","value":"wall","not":`+fmt.Sprint(not)+`},"body":[`+call("t", "drehen", `{"grad":90}`)+`]`+els+`}]`)
 	}
 	wall := func(string, map[string]any, int) Outcome { return ok(`{"ok":true,"reason":"wall"}`) }
 	for _, c := range []struct {
@@ -162,10 +162,10 @@ func TestIf(t *testing.T) {
 		want     string
 		replyAll func(string, map[string]any, int) Outcome
 	}{
-		{"then", ifProg("eq", false, true), `drive_until{"max_cm":100} turn{"degrees":90}`, wall},
-		{"else", ifProg("ne", false, true), `drive_until{"max_cm":100} turn{"degrees":-90}`, wall},
-		{"no else", ifProg("ne", false, false), `drive_until{"max_cm":100}`, wall},
-		{"negated", ifProg("eq", true, true), `drive_until{"max_cm":100} turn{"degrees":-90}`, wall},
+		{"then", ifProg("eq", false, true), `fahren_bis{"hoechstens_cm":100} drehen{"grad":90}`, wall},
+		{"else", ifProg("ne", false, true), `fahren_bis{"hoechstens_cm":100} drehen{"grad":-90}`, wall},
+		{"no else", ifProg("ne", false, false), `fahren_bis{"hoechstens_cm":100}`, wall},
+		{"negated", ifProg("eq", true, true), `fahren_bis{"hoechstens_cm":100} drehen{"grad":-90}`, wall},
 	} {
 		f := &fake{reply: c.replyAll}
 		res := Run(context.Background(), c.p, f, Options{})
@@ -178,7 +178,7 @@ func TestIf(t *testing.T) {
 func TestSensorConditionReadsOnceAndCounts(t *testing.T) {
 	f := &fake{senses: []map[string]any{{"distance_cm": 12.0}, {"distance_cm": 80.0}}}
 	var kinds []string
-	p := prog(t, `[{"id":"r","type":"repeat","times":2,"body":[{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"distance_cm","op":"lt","value":25},"body":[`+call("t", "turn", `{"degrees":-90}`)+`],"else":[`+call("d", "drive", `{"cm":20}`)+`]}]}]`)
+	p := prog(t, `[{"id":"r","type":"repeat","times":2,"body":[{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"distance_cm","op":"lt","value":25},"body":[`+call("t", "drehen", `{"grad":-90}`)+`],"else":[`+call("d", "fahren", `{"cm":20}`)+`]}]}]`)
 	res := Run(context.Background(), p, f, Options{Observe: func(e Event) {
 		if e.Phase == PhaseAfter {
 			kinds = append(kinds, e.Kind+":"+e.Block)
@@ -187,7 +187,7 @@ func TestSensorConditionReadsOnceAndCounts(t *testing.T) {
 	if res.End != EndDone || res.Steps != 4 || f.sensed != 2 {
 		t.Errorf("result = %+v, sensed %d", res, f.sensed)
 	}
-	if f.log() != `turn{"degrees":-90} drive{"cm":20}` || strings.Join(kinds, " ") != "sense:c call:t sense:c call:d" {
+	if f.log() != `drehen{"grad":-90} fahren{"cm":20}` || strings.Join(kinds, " ") != "sense:c call:t sense:c call:d" {
 		t.Errorf("calls %s, events %v", f.log(), kinds)
 	}
 }
@@ -204,9 +204,9 @@ func obstacleOn(tool string) func(string, map[string]any, int) Outcome {
 
 func TestErrorRule(t *testing.T) {
 	// Followed by a call: aborted, naming tool, reason and block.
-	f := &fake{reply: obstacleOn("drive")}
-	res := Run(context.Background(), prog(t, `[`+call("d", "drive", `{"cm":50}`)+`,`+call("t", "turn", `{"degrees":90}`)+`]`), f, Options{})
-	if res.End != EndAborted || res.Block != "d" || res.Tool != "drive" || res.Reason != "obstacle" || res.At != "drive(cm: 50)" || f.log() != `drive{"cm":50}` {
+	f := &fake{reply: obstacleOn("fahren")}
+	res := Run(context.Background(), prog(t, `[`+call("d", "fahren", `{"cm":50}`)+`,`+call("t", "drehen", `{"grad":90}`)+`]`), f, Options{})
+	if res.End != EndAborted || res.Block != "d" || res.Tool != "fahren" || res.Reason != "obstacle" || res.At != "fahren(cm: 50)" || f.log() != `fahren{"cm":50}` {
 		t.Errorf("followed by a call: %+v, calls %s", res, f.log())
 	}
 	if !strings.Contains(string(res.Last), "obstacle") {
@@ -214,40 +214,40 @@ func TestErrorRule(t *testing.T) {
 	}
 
 	// Followed by an if that names the reason: goes on.
-	f = &fake{reply: obstacleOn("drive")}
-	res = Run(context.Background(), prog(t, `[`+call("d", "drive", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"obstacle"},"body":[`+call("t", "turn", `{"degrees":90}`)+`]},`+call("e", "drive", `{"cm":-5}`)+`]`), f, Options{})
+	f = &fake{reply: obstacleOn("fahren")}
+	res = Run(context.Background(), prog(t, `[`+call("d", "fahren", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"obstacle"},"body":[`+call("t", "drehen", `{"grad":90}`)+`]},`+call("e", "fahren", `{"cm":-5}`)+`]`), f, Options{})
 	if res.End != EndAborted || res.Block != "e" {
 		// the second drive also ends with obstacle and nothing handles it
 		t.Errorf("if names it: %+v, calls %s", res, f.log())
 	}
-	if f.log() != `drive{"cm":50} turn{"degrees":90} drive{"cm":-5}` {
+	if f.log() != `fahren{"cm":50} drehen{"grad":90} fahren{"cm":-5}` {
 		t.Errorf("if names it: calls %s", f.log())
 	}
 
 	// An if with an else on the result handles any reason.
-	f = &fake{reply: obstacleOn("drive")}
-	res = Run(context.Background(), prog(t, `[`+call("d", "drive", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"wall"},"body":[],"else":[`+call("t", "turn", `{"degrees":180}`)+`]}]`), f, Options{})
-	if res.End != EndDone || f.log() != `drive{"cm":50} turn{"degrees":180}` {
+	f = &fake{reply: obstacleOn("fahren")}
+	res = Run(context.Background(), prog(t, `[`+call("d", "fahren", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"wall"},"body":[],"else":[`+call("t", "drehen", `{"grad":180}`)+`]}]`), f, Options{})
+	if res.End != EndDone || f.log() != `fahren{"cm":50} drehen{"grad":180}` {
 		t.Errorf("if with else: %+v, calls %s", res, f.log())
 	}
 
 	// An if on a sensor does not handle it.
-	f = &fake{reply: obstacleOn("drive")}
-	res = Run(context.Background(), prog(t, `[`+call("d", "drive", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"distance_cm","op":"lt","value":10},"body":[],"else":[]}]`), f, Options{})
+	f = &fake{reply: obstacleOn("fahren")}
+	res = Run(context.Background(), prog(t, `[`+call("d", "fahren", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"distance_cm","op":"lt","value":10},"body":[],"else":[]}]`), f, Options{})
 	if res.End != EndAborted || res.Block != "d" {
 		t.Errorf("sensor if: %+v", res)
 	}
 
 	// Followed by a loop condition: aborted, even if the condition would test the reason.
-	f = &fake{reply: obstacleOn("drive")}
-	res = Run(context.Background(), prog(t, `[{"id":"u","type":"repeat_until","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"obstacle"},"body":[`+call("d", "drive", `{"cm":50}`)+`]}]`), f, Options{})
+	f = &fake{reply: obstacleOn("fahren")}
+	res = Run(context.Background(), prog(t, `[{"id":"u","type":"repeat_until","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"obstacle"},"body":[`+call("d", "fahren", `{"cm":50}`)+`]}]`), f, Options{})
 	if res.End != EndAborted || res.Block != "d" || res.Steps != 1 {
 		t.Errorf("loop condition: %+v", res)
 	}
 
 	// The last block of the program: nobody handles it.
-	f = &fake{reply: obstacleOn("drive")}
-	if res = Run(context.Background(), prog(t, `[`+call("d", "drive", `{"cm":50}`)+`]`), f, Options{}); res.End != EndAborted {
+	f = &fake{reply: obstacleOn("fahren")}
+	if res = Run(context.Background(), prog(t, `[`+call("d", "fahren", `{"cm":50}`)+`]`), f, Options{}); res.End != EndAborted {
 		t.Errorf("last block: %+v", res)
 	}
 }
@@ -258,7 +258,7 @@ func TestHardErrorsAlwaysAbort(t *testing.T) {
 			return Outcome{Result: json.RawMessage(`{"ok":false,"reason":"` + reason + `","error":"rot ist nicht verbunden."}`), Hard: true}
 		}}
 		// Even an if with an else right after it does not help.
-		res := Run(context.Background(), prog(t, `[`+call("d", "drive", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"`+reason+`"},"body":[],"else":[]}]`), f, Options{})
+		res := Run(context.Background(), prog(t, `[`+call("d", "fahren", `{"cm":50}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"`+reason+`"},"body":[],"else":[]}]`), f, Options{})
 		if res.End != EndAborted || res.Block != "d" || res.Reason != reason || !strings.Contains(res.Error, "nicht verbunden") {
 			t.Errorf("%s: %+v", reason, res)
 		}
@@ -267,7 +267,7 @@ func TestHardErrorsAlwaysAbort(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	// 201 steps: 20 × 11 calls.
-	body := strings.Repeat(call("x", "read_sensors", `{}`)+",", 10) + call("x", "read_sensors", `{}`)
+	body := strings.Repeat(call("x", "sensoren_lesen", `{}`)+",", 10) + call("x", "sensoren_lesen", `{}`)
 	body = strings.ReplaceAll(body, `"id":"x"`, `"id":"x%d"`)
 	ids := make([]any, 11)
 	for i := range ids {
@@ -284,14 +284,14 @@ func TestLimits(t *testing.T) {
 		time.Sleep(30 * time.Millisecond)
 		return ok(`{"ok":true,"reason":"done"}`)
 	}}
-	res = Run(context.Background(), prog(t, `[{"id":"r","type":"repeat","times":20,"body":[`+call("d", "drive", `{"cm":10}`)+`]}]`), slow, Options{MaxTime: 100 * time.Millisecond})
+	res = Run(context.Background(), prog(t, `[{"id":"r","type":"repeat","times":20,"body":[`+call("d", "fahren", `{"cm":10}`)+`]}]`), slow, Options{MaxTime: 100 * time.Millisecond})
 	if res.End != EndLimit || res.Steps >= 20 || !strings.Contains(res.Error, "Zeit") {
 		t.Errorf("time limit: %+v", res)
 	}
 
 	// Depth 5 is refused, depth 4 is fine.
 	nest := func(depth int) string {
-		s := call("d", "drive", `{"cm":10}`)
+		s := call("d", "fahren", `{"cm":10}`)
 		for i := depth; i > 0; i-- {
 			s = fmt.Sprintf(`{"id":"r%d","type":"repeat","times":2,"body":[%s]}`, i, s)
 		}
@@ -309,16 +309,16 @@ func TestLimits(t *testing.T) {
 
 func TestStopDuringALongCall(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	f := &fake{block: "drive_until"}
+	f := &fake{block: "fahren_bis"}
 	done := make(chan Result)
 	go func() {
-		done <- Run(ctx, prog(t, `[`+call("d", "drive_until", `{"max_cm":300}`)+`,`+call("t", "turn", `{"degrees":90}`)+`]`), f, Options{})
+		done <- Run(ctx, prog(t, `[`+call("d", "fahren_bis", `{"hoechstens_cm":300}`)+`,`+call("t", "drehen", `{"grad":90}`)+`]`), f, Options{})
 	}()
 	time.Sleep(20 * time.Millisecond)
 	cancel()
 	select {
 	case res := <-done:
-		if res.End != EndStopped || res.OK || res.Block != "d" || f.log() != `drive_until{"max_cm":300}` {
+		if res.End != EndStopped || res.OK || res.Block != "d" || f.log() != `fahren_bis{"hoechstens_cm":300}` {
 			t.Errorf("result = %+v, calls %s", res, f.log())
 		}
 	case <-time.After(2 * time.Second):
@@ -332,7 +332,7 @@ func TestSingleStepHaltsBeforeEachCall(t *testing.T) {
 	f := &fake{}
 	done := make(chan Result)
 	go func() {
-		done <- Run(context.Background(), prog(t, `[`+call("a", "drive", `{"cm":10}`)+`,`+call("b", "turn", `{"degrees":90}`)+`]`), f, Options{Step: step, Observe: func(e Event) {
+		done <- Run(context.Background(), prog(t, `[`+call("a", "fahren", `{"cm":10}`)+`,`+call("b", "drehen", `{"grad":90}`)+`]`), f, Options{Step: step, Observe: func(e Event) {
 			if e.Phase == PhaseWait {
 				waits <- e.Block
 			}
@@ -355,25 +355,25 @@ func TestSingleStepHaltsBeforeEachCall(t *testing.T) {
 func TestDisplayToolDoesNotReplaceTheLastResult(t *testing.T) {
 	f := &fake{reply: func(tool string, _ map[string]any, _ int) Outcome {
 		switch tool {
-		case "drive_until":
+		case "fahren_bis":
 			return ok(`{"ok":true,"reason":"wall"}`)
-		case "set_leds":
+		case "licht":
 			o := ok(`{"ok":true,"reason":"done"}`)
 			o.Quiet = true
 			return o
 		}
 		return ok(`{"ok":true,"reason":"done"}`)
 	}}
-	p := prog(t, `[`+call("d", "drive_until", `{"max_cm":100}`)+`,`+call("l", "set_leds", `{"color":"red"}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"wall"},"body":[`+call("t", "turn", `{"degrees":90}`)+`]}]`)
+	p := prog(t, `[`+call("d", "fahren_bis", `{"hoechstens_cm":100}`)+`,`+call("l", "licht", `{"farbe":"red"}`)+`,{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"eq","value":"wall"},"body":[`+call("t", "drehen", `{"grad":90}`)+`]}]`)
 	res := Run(context.Background(), p, f, Options{})
-	if res.End != EndDone || !strings.HasSuffix(f.log(), `turn{"degrees":90}`) {
+	if res.End != EndDone || !strings.HasSuffix(f.log(), `drehen{"grad":90}`) {
 		t.Errorf("result %+v, calls %s", res, f.log())
 	}
 }
 
 func TestReturn(t *testing.T) {
 	f := &fake{reply: func(string, map[string]any, int) Outcome { return ok(`{"ok":true,"reason":"color","color":"blue"}`) }}
-	res := Run(context.Background(), prog(t, `[`+call("d", "drive_until", `{"max_cm":100,"stop_on_color":"blue"}`)+`,{"id":"g","type":"return","return":{"field":"color"}},`+call("t", "turn", `{"degrees":90}`)+`]`), f, Options{})
+	res := Run(context.Background(), prog(t, `[`+call("d", "fahren_bis", `{"hoechstens_cm":100,"stopp_farbe":"blue"}`)+`,{"id":"g","type":"return","return":{"field":"color"}},`+call("t", "drehen", `{"grad":90}`)+`]`), f, Options{})
 	if res.End != EndDone || res.Value != "blue" || res.Steps != 1 || res.Block != "g" {
 		t.Errorf("return field: %+v", res)
 	}
@@ -392,21 +392,20 @@ func TestValidation(t *testing.T) {
 	cases := []struct {
 		name, program, block, field, want string
 	}{
-		{"agent-only tool", `{"name":"abc","body":[` + call("f", "finish", `{"report":"x"}`) + `]}`, "f", "", "nur der Agent"},
+		{"agent-only tool", `{"name":"abc","body":[` + call("f", "beenden", `{"bericht":"x"}`) + `]}`, "f", "", "nur der Agent"},
 		{"unknown tool", `{"name":"abc","body":[` + call("f", "fly", `{}`) + `]}`, "f", "", "gibt es nicht"},
-		{"value out of range", `{"name":"abc","body":[` + call("d", "drive", `{"cm":500}`) + `]}`, "d", "", "zwischen -300 und 300"},
-		{"missing argument", `{"name":"abc","body":[` + call("d", "drive", `{}`) + `]}`, "d", "", `"cm"`},
-		{"robot in a block", `{"name":"abc","body":[` + call("d", "drive", `{"cm":5,"robot":"rot"}`) + `]}`, "d", "", "Roboter"},
-		{"text too long", `{"name":"abc","body":[` + call("s", "show_text", `{"text":"`+strings.Repeat("x", 61)+`"}`) + `]}`, "s", "", "60 Zeichen"},
-		{"name rule", `{"name":"Fahre!","body":[` + call("d", "drive", `{"cm":5}`) + `]}`, "", "name", "3 bis 30"},
-		{"built-in name", `{"name":"drive_until","body":[` + call("d", "drive", `{"cm":5}`) + `]}`, "", "name", "eingebautes"},
-		{"planned name", `{"name":"gesture","body":[` + call("d", "drive", `{"cm":5}`) + `]}`, "", "name", "eingebautes"},
-		{"description", `{"name":"abc","description":"` + strings.Repeat("x", 201) + `","body":[` + call("d", "drive", `{"cm":5}`) + `]}`, "", "description", "201 Zeichen"},
+		{"value out of range", `{"name":"abc","body":[` + call("d", "fahren", `{"cm":500}`) + `]}`, "d", "", "zwischen -300 und 300"},
+		{"missing argument", `{"name":"abc","body":[` + call("d", "fahren", `{}`) + `]}`, "d", "", `"cm"`},
+		{"robot in a block", `{"name":"abc","body":[` + call("d", "fahren", `{"cm":5,"robot":"rot"}`) + `]}`, "d", "", "Roboter"},
+		{"text too long", `{"name":"abc","body":[` + call("s", "text_anzeigen", `{"text":"`+strings.Repeat("x", 61)+`"}`) + `]}`, "s", "", "60 Zeichen"},
+		{"name rule", `{"name":"Fahre!","body":[` + call("d", "fahren", `{"cm":5}`) + `]}`, "", "name", "3 bis 30"},
+		{"built-in name", `{"name":"fahren_bis","body":[` + call("d", "fahren", `{"cm":5}`) + `]}`, "", "name", "eingebautes"},
+		{"description", `{"name":"abc","description":"` + strings.Repeat("x", 201) + `","body":[` + call("d", "fahren", `{"cm":5}`) + `]}`, "", "description", "201 Zeichen"},
 		{"empty", `{"name":"abc","body":[]}`, "", "", "leer"},
 		{"contains on reason", `{"name":"abc","body":[{"id":"i","type":"if","cond":{"id":"c","source":"result","field":"reason","op":"contains","value":"w"},"body":[]}]}`, "c", "", "Boden"},
 		{"lt on text", `{"name":"abc","body":[{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"distance_cm","op":"lt","value":"nah"},"body":[]}]}`, "c", "", "Zahl"},
 		{"unknown sensor", `{"name":"abc","body":[{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"light","op":"lt","value":3},"body":[]}]}`, "c", "", "light"},
-		{"duplicate id", `{"name":"abc","body":[` + call("d", "drive", `{"cm":5}`) + `,` + call("d", "drive", `{"cm":5}`) + `]}`, "d", "", "zweimal"},
+		{"duplicate id", `{"name":"abc","body":[` + call("d", "fahren", `{"cm":5}`) + `,` + call("d", "fahren", `{"cm":5}`) + `]}`, "d", "", "zweimal"},
 	}
 	for _, c := range cases {
 		p, err := Parse([]byte(c.program))
@@ -427,7 +426,7 @@ func TestValidation(t *testing.T) {
 	// 61 blocks are too many.
 	var calls []string
 	for i := range 61 {
-		calls = append(calls, call(fmt.Sprintf("b%d", i), "drive", `{"cm":5}`))
+		calls = append(calls, call(fmt.Sprintf("b%d", i), "fahren", `{"cm":5}`))
 	}
 	p, _ := Parse([]byte(`{"name":"lang","body":[` + strings.Join(calls, ",") + `]}`))
 	if problems := Validate(p, cat); len(problems) != 1 || !strings.Contains(problems[0].Text, "61 Blöcke") {

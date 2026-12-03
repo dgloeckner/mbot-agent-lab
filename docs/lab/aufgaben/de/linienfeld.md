@@ -13,7 +13,7 @@ entfernt. Zwischen den Kreuzungen kleben Farbstreifen. Sie sind ein Code:
 - (0,0) ist unten links. x wächst nach Osten, y nach Norden.
 
 Euer Roboter startet an einer Kreuzung, die er nicht kennt. **Bringt ihn zur Kreuzung (2,3).**
-Dort meldet er sich mit `finish`.
+Dort meldet er sich mit `beenden`.
 
 Kein Werkzeug sagt dem Agenten, wo er ist. Er sieht nur, welche Farben unter dem Roboter
 vorbeigezogen sind. Wie er daraus seine Position berechnet, muss in eurem Prompt stehen.
@@ -32,11 +32,11 @@ Vor einer Kreuzung kommen zwei Streifen: erst y, dann x der Kreuzung, die du err
 
 Du kennst deine Position nicht. Kein Tool sagt sie dir.
 Lies nach jeder Fahrt das Feld `floor`. Die äußeren Buchstaben zeigen die Streifenfarbe.
-Notiere nach jeder Kreuzung Position und Blickrichtung mit `remember`.
+Notiere nach jeder Kreuzung Position und Blickrichtung mit `merken`.
 Führe die Blickrichtung als Kompasswinkel: Norden 0, Osten 90, Süden 180, Westen 270.
 Eine Drehung nach rechts addiert, nach links zieht ab.
 Passt eine Farbe nicht zu deiner Erwartung, bestimme deine Position neu.
 
 # Auftrag
 
-Fahre zur Kreuzung (2,3) und melde dich dort mit `finish`.
+Fahre zur Kreuzung (2,3) und melde dich dort mit `beenden`.

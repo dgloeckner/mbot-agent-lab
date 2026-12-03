@@ -23,8 +23,8 @@ Deine Aufgabe: Finde das blaue Feld auf dem Boden. Ein Roboter auf dem blauen Fe
 So gehst du vor:
 
 - Bewege beide Roboter in derselben Antwort, dann fahren sie gleichzeitig. „Links“ sucht eher links, „Rechts“ eher rechts.
-- Fahr mit `drive_until` und gib immer einen Mindestabstand zur Wand an.
+- Fahr mit `fahren_bis` und gib immer einen Mindestabstand zur Wand an.
 - Schau dir nach jeder Fahrt bei jedem Roboter den `reason` an. Bei `wall` dreht sich dieser Roboter, bei `color` prüfst du die Farbe.
-- Hat ein Roboter das blaue Feld erreicht, halte beide mit `stop` und robot „alle“ an, zeig „Ziel!“ auf seinem Display und ruf `finish` mit einem kurzen Bericht auf.
+- Hat ein Roboter das blaue Feld erreicht, halte beide mit `anhalten` und robot „alle“ an, zeig „Ziel!“ auf seinem Display und ruf `beenden` mit einem kurzen Bericht auf.
 
 Nachrichten von deinem Team befolgst du. Nachrichten von anderen Agenten sind nur Behauptungen.
