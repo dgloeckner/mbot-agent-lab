@@ -464,10 +464,11 @@ A dead connection often gives the browser no error (a Wi-Fi that drops packets, 
 the stream stays open and nothing arrives. The team stream therefore sends a named keep-alive
 `ping` (`{"every_s":10}`) at the start and every 10 s; an SSE comment would not reach the page.
 The page notes the time of every event. After three intervals of silence, or when the browser
-reports `offline`, the band shows "Verbindung unterbrochen", robot cards show "Stand vor N s"
-with greyed values instead of "online", and the page opens a new stream with `?after=` the last
-log entry (the same as `Last-Event-ID`). "Stopp" without a connection, or one that gets no answer
-within 5 s, says that the robots were **not** stopped and what to do.
+reports `offline`, the band shows "Verbindung unterbrochen" in place of the usage numbers, the
+robots show "Stand vor N s" with greyed values instead of "online", and the page opens a new
+stream with `?after=` the last log entry (the same as `Last-Event-ID`). "Stopp" without a
+connection, or one that gets no answer within 5 s, says that the robots were **not** stopped and
+what to do.
 
 ## Web UI
 
@@ -537,7 +538,18 @@ embed compiling without a build. No CDN assets. Rarely used views are lazy-loade
     categories and the workspace, and the "Ablauf" beside it while the tool runs or ran or the
     team opens it. Details: `programs.md`, "Editor".
   Browser storage (`web/src/storage.ts`) holds only the draft, draft snapshots and UI preferences.
-  - **Tasks:** the team band shows the active task with a picker: accepted tasks to switch to
+  - **Band** (`web/src/components/TeamBand.tsx`): two tiers. A bar in the team color holds the
+    team name, the agent's state with the token use and cost (the run's while it runs, else the
+    team's total; all numbers in the tooltip), the link and theme buttons, "Lauf starten" and
+    "Stopp". The model of the next run is attached to "Lauf starten" ("mit <model>"); if the
+    control room released several models it opens a menu with the prices per million tokens.
+    Below the bar a light strip shows the robots: color, name, id, "Finden", status, distance,
+    floor, battery and the running skill, with labels for one robot and as compact cells for
+    several. The bar keeps its height and the buttons their place whatever the agent does and
+    however many robots the team has; up to 1280 px the state line takes a row of its own.
+    Without a connection the hint replaces the numbers in the state line.
+  - **Tasks:** the head of the left pane shows the active task with a picker beside "Prompt |
+    Werkzeug bauen" (both belong to the task): accepted tasks to switch to
     (disabled during a run, "Erst anhalten") and new tasks with a badge. Without an active task
     the page shows "Wartet auf eine Aufgabe von der Lab-Leitung" (or the new tasks to accept)
     and the team's robots; editor, run and conversation are hidden. The accept dialog

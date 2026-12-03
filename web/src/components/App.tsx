@@ -6,6 +6,7 @@ import { accepting, deployWarning, leftView, loadError, robots, unknownTeam, pre
 import { browserKV, defaultPrefs, loadJoined } from '../storage'
 import { PromptPane } from './PromptPane'
 import { SidePane } from './SidePane'
+import { TaskPicker } from './TaskPicker'
 import { TeamBand } from './TeamBand'
 
 /** Minimum widths in px of the prompt and the side pane (styles.css, .main). */
@@ -61,9 +62,10 @@ const AcceptDialog = lazyComponent(() => import('./AcceptDialog'))
 
 /** Without an active task: the team waits, or accepts its first task. */
 function Waiting() {
-  const { fresh } = pickerLists(tasks.value)
+  const { accepted, fresh } = pickerLists(tasks.value)
   return (
     <main class="waiting">
+      {accepted.length > 0 && <TaskPicker />}
       {fresh.length === 0 ? (
         <div class="waiting-card">
           <h2>Wartet auf eine Aufgabe von der Lab-Leitung</h2>

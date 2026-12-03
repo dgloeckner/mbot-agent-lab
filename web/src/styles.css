@@ -200,25 +200,31 @@ kbd {
 
 /* ---------- team band ---------- */
 
+/* Two tiers: a bar in the team color (team, agent state, run controls) and a
+   light strip with the robots below it. Team and robots never share a row, so
+   neither can squeeze the other, and "Lauf starten" and "Stopp" keep their
+   place whatever the agent does and however many robots the team has. */
 .band {
+  position: relative;
+  z-index: 10; /* its menus open over the panes below */
+}
+
+.band-bar {
   --focus: var(--on-accent);
   position: relative;
-  z-index: 10; /* the task menu opens over the panes below */
+  z-index: 1; /* its menus open over the robot strip */
   isolation: isolate;
-  display: grid;
-  /* Fixed tracks: the band keeps its height and the robot cards their place,
-     whatever the agent does and however long the usage line gets. */
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) auto;
-  gap: 28px;
+  display: flex;
   align-items: center;
-  padding: 14px 20px 14px 24px;
+  gap: 8px 20px;
+  padding: 11px 20px 11px 24px;
   background: var(--accent);
   color: var(--on-accent);
 }
 
-/* While the agent thinks, the band breathes with the robot's LEDs:
+/* While the agent thinks, the bar breathes with the robot's LEDs:
    the same one-second triangle wave the robot script uses. */
-.band::after {
+.band-bar::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -228,7 +234,7 @@ kbd {
   pointer-events: none;
 }
 
-.band[data-agent='thinking']::after {
+.band[data-agent='thinking'] .band-bar::after {
   animation: breathe 1s linear infinite;
 }
 
@@ -238,28 +244,38 @@ kbd {
   }
 }
 
+/* A long team name gives way first: it is shortened before the state line is. */
 .band h1 {
-  font-size: 30px;
-  line-height: 1.05;
+  flex: 0 1000 auto;
+  min-width: 96px;
+  font-size: 26px;
+  line-height: 1.1;
   font-weight: 760;
   letter-spacing: -0.015em;
 }
 
-.band-team {
-  min-width: 0;
+.band h1 .inline-edit {
+  display: block;
+  max-width: calc(100% + 4px); /* its negative margins */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .agent-state {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   white-space: nowrap;
-  margin-top: 6px;
   font-size: 14px;
   opacity: 0.92;
 }
 
 .agent-dot {
+  flex: none;
+  align-self: center;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -282,84 +298,201 @@ kbd {
   flex: none;
 }
 
-/* One line: shortened, all numbers in the tooltip. */
-.run-usage {
+/* The numbers of the run or of the team; all of them in the tooltip. */
+.run-usage,
+.conn {
   min-width: 0;
   margin-left: 2px;
-  padding-left: 10px;
-  border-left: 1px solid color-mix(in oklab, currentColor 40%, transparent);
-  opacity: 0.85;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.band-robots {
-  display: flex;
-  gap: 12px;
-  min-width: 0;
-  overflow-x: auto;
-}
-
-.robots-empty {
+.run-usage {
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in oklab, currentColor 40%, transparent);
   opacity: 0.85;
 }
 
-.robot {
+/* No connection: the hint takes the place of the numbers, which are old then. */
+.conn[data-lost] {
+  padding: 1px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--stop);
+  font-weight: 700;
+}
+
+.band-actions {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 8px 16px 8px 14px;
-  border-radius: 12px;
-  background: color-mix(in oklab, var(--on-accent) 13%, transparent);
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* "Lauf starten" and the model of that run: one control in two parts. */
+.start-group {
+  display: flex;
+}
+
+.start-group > .btn {
+  border-radius: 8px 0 0 8px;
+}
+
+.model-menu {
+  position: relative;
+  display: flex;
+}
+
+.start-group .model-current {
+  gap: 6px;
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  font-weight: 520;
+}
+
+.model-current b {
+  font-weight: 620;
+}
+
+.model-current .caret {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.start-group .model-fixed {
+  cursor: default;
+}
+
+.model-menu .task-menu {
+  left: auto;
+  right: 0;
+  min-width: 340px;
+}
+
+.model-price {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-note {
+  margin: 6px 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* The robots: one row, on the page's own surface so that status and floor
+   colors read as colors. */
+.band-robots {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0 20px 0 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.robots-empty {
+  padding: 10px 0;
+  color: var(--muted);
+}
+
+.robot {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 26px;
+  padding: 9px 0;
   white-space: nowrap;
 }
 
-.robot[data-status='off'] {
-  background: color-mix(in oklab, var(--on-accent) 6%, transparent);
+.robot + .robot {
+  margin-left: 16px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+.robot[data-status='off'],
+.robot[data-status='stale'] {
+  color: var(--muted);
 }
 
 .robot-name {
-  display: grid;
-  line-height: 1.1;
-}
-
-.robot-name .robot-alias {
-  font-size: 22px;
-  font-weight: 720;
-}
-
-/* Several robots: compact cards that share the row, values without labels
-   (the labels stay for screen readers and as tooltips). */
-.band[data-robots='many'] {
-  grid-template-columns: minmax(0, 250px) minmax(0, 1fr) auto;
-  gap: 20px;
-}
-
-.band[data-robots='many'] .robot {
-  flex: 1 1 0;
-  min-width: 190px;
-  max-width: 340px;
-  display: grid;
-  gap: 4px;
-  padding: 7px 12px;
-}
-
-.band[data-robots='many'] .robot-name {
   display: flex;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
 }
 
-.band[data-robots='many'] .robot-name .robot-alias {
-  font-size: 18px;
+.robot-color {
+  flex: none;
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 18%, transparent);
+}
+
+.robot-name .robot-alias {
+  font-size: 17px;
+  font-weight: 720;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.band[data-robots='many'] .robot-facts {
+.robot-id {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.robot-facts {
+  display: flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 2px 22px;
+  margin: 0;
+}
+
+.robot-facts > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.robot-facts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.robot-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+/* Close to an obstacle. */
+.robot-facts .near dd,
+.robot-facts .near .gauge {
+  color: var(--warn);
+}
+
+/* Several robots: cells that share the row, name above the values, values
+   without labels (the labels stay for screen readers and as tooltips). */
+.band[data-robots='many'] .robot {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 200px;
+}
+
+.band[data-robots='many'] .robot-facts {
+  gap: 2px 14px;
 }
 
 .band[data-robots='many'] .robot-facts dt {
@@ -374,36 +507,6 @@ kbd {
   font-size: 13.5px;
 }
 
-.robot-id {
-  font-size: 12px;
-  opacity: 0.75;
-}
-
-.robot-facts {
-  display: flex;
-  gap: 18px;
-  margin: 0;
-}
-
-.robot-facts dt {
-  font-size: 11.5px;
-  opacity: 0.72;
-}
-
-.robot-facts dd {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.robot-facts .near dd {
-  text-decoration: underline 2px;
-  text-underline-offset: 3px;
-}
-
 .dot {
   width: 8px;
   height: 8px;
@@ -411,7 +514,16 @@ kbd {
   background: currentColor;
 }
 
-.robot[data-status='off'] .dot {
+.robot[data-status='ok'] .dot {
+  background: var(--ok);
+}
+
+.robot[data-status='warn'] .dot {
+  background: var(--warn);
+}
+
+.robot[data-status='off'] .dot,
+.robot[data-status='stale'] .dot {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
@@ -420,6 +532,7 @@ kbd {
   width: 34px;
   height: 6px;
   border-radius: 3px;
+  color: var(--muted);
   background: linear-gradient(to right, currentColor calc(var(--v) * 100%), color-mix(in oklab, currentColor 25%, transparent) 0);
 }
 
@@ -427,44 +540,12 @@ kbd {
   width: 14px;
   height: 14px;
   border-radius: 4px;
-  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--on-accent) 70%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--ink) 30%, transparent);
 }
 
-.band-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Below the actions, out of the flow: the buttons and robot cards keep their place. */
-.conn {
-  position: absolute;
-  right: 20px;
-  bottom: 10px;
-  font-size: 13px;
-  line-height: 1.25;
-}
-
-.conn[data-lost] {
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--stop);
-  font-weight: 700;
-}
-
-/* No connection: the values are old; the card says how old instead of "online". */
-.robot[data-status='stale'] {
-  background: color-mix(in oklab, var(--on-accent) 6%, transparent);
-}
-
+/* No connection: the values are old; the cell says how old instead of "online". */
 .robot[data-status='stale'] .robot-facts > div:not(:first-child) {
   opacity: 0.55;
-}
-
-.robot[data-status='stale'] .dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 /* ---------- inline editing ---------- */
@@ -497,12 +578,11 @@ kbd {
 }
 
 .robot-find {
-  margin-left: 8px;
   padding: 0 6px;
-  border: 1px solid color-mix(in oklab, var(--on-accent) 50%, transparent);
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: none;
-  color: inherit;
+  color: var(--muted);
   font-size: 11.5px;
   cursor: pointer;
 }
@@ -513,7 +593,8 @@ kbd {
 }
 
 .robot-find:not(:disabled):hover {
-  background: color-mix(in oklab, var(--on-accent) 16%, transparent);
+  color: var(--ink);
+  background: var(--surface-2);
 }
 
 .multi-robot code {
@@ -1773,35 +1854,26 @@ kbd {
 
 /* ---------- small screens ---------- */
 
-/* Team, one robot card and the actions no longer fit side by side:
-   the robot gets a row of its own, as with several robots. */
-@media (max-width: 1240px) {
-  .band,
-  .band[data-robots='many'] {
-    grid-template-columns: minmax(0, 1fr) auto;
+/* Name, state line and buttons no longer fit side by side: the state line
+   always takes a row of its own, so the bar's height does not depend on it. */
+@media (max-width: 1280px) {
+  .band-bar {
+    flex-wrap: wrap;
   }
 
-  .band-robots {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  .agent-state {
+    order: 3;
+    flex-basis: 100%;
   }
 }
 
 @media (max-width: 960px) {
-  .conn {
-    position: static;
-  }
-
-  .band,
-  .band[data-robots='many'] {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px 16px;
-    padding: 12px 16px;
+  .band-bar {
+    padding: 10px 16px;
   }
 
   .band-robots {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    padding: 0 16px;
   }
 
   .main {
@@ -1842,18 +1914,28 @@ kbd {
   }
 }
 
-@media (max-width: 560px) {
-  .band,
-  .band[data-robots='many'] {
-    grid-template-columns: minmax(0, 1fr);
+/* Several robots no longer fit side by side. */
+@media (max-width: 700px) {
+  .band[data-robots='many'] .band-robots {
+    flex-direction: column;
   }
 
-  .band-robots {
-    grid-row: auto;
+  .band[data-robots='many'] .robot + .robot {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 560px) {
+  .band h1 {
+    flex-basis: 100%;
   }
 
   .band-actions {
     flex-wrap: wrap;
+    margin-left: 0;
   }
 
   .band-actions .btn-stop {
@@ -1871,14 +1953,10 @@ kbd {
   .band h1 {
     font-size: 24px;
   }
-
-  .robot-facts {
-    gap: 12px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .band[data-agent='thinking']::after {
+  .band[data-agent='thinking'] .band-bar::after {
     animation: none;
     opacity: 0.12;
   }
@@ -1888,47 +1966,24 @@ kbd {
   }
 }
 
-.model-pick {
+/* --- tasks on the team page ---------------------------------------------- */
+
+/* The task and what the team edits for it, in the head of the left pane. */
+.pane-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  margin-top: 6px;
-  font-size: 13.5px;
-  opacity: 0.92;
+  gap: 6px 12px;
+  margin-bottom: 6px;
 }
 
-.model-pick label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.pane-top .view-switch {
+  margin-bottom: 0;
 }
-
-.model-pick select {
-  max-width: 100%;
-  padding: 2px 6px;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid color-mix(in oklab, currentColor 45%, transparent);
-  border-radius: 6px;
-}
-
-.model-pick option {
-  color: var(--ink);
-  background: var(--surface);
-}
-
-.model-pending {
-  opacity: 0.85;
-  font-style: italic;
-}
-
-/* --- tasks on the team page ---------------------------------------------- */
 
 .task-picker {
   position: relative;
-  margin-top: 8px;
+  min-width: 0;
 }
 
 .task-current {
@@ -1936,24 +1991,24 @@ kbd {
   align-items: center;
   gap: 8px;
   max-width: 100%;
-  padding: 5px 10px;
+  padding: 4px 10px;
   font: inherit;
   color: inherit;
-  background: color-mix(in oklab, currentColor 12%, transparent);
-  border: 1px solid color-mix(in oklab, currentColor 40%, transparent);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
 }
 
 .task-current:hover {
-  background: color-mix(in oklab, currentColor 20%, transparent);
+  background: var(--surface-2);
 }
 
 .task-label {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  opacity: 0.8;
+  color: var(--muted);
 }
 
 .task-name {

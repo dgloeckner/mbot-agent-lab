@@ -127,11 +127,11 @@ export function formatCost(microEUR: number): string {
 /** "56.036 Token, 7,19 ct" */
 export const formatUsage = (tokens: number, microEUR: number) => `${formatNumber(tokens)} Token, ${formatCost(microEUR)}`
 
-/** Model prices per million tokens, e.g. "0,1 / 0,5 € pro Mio. Token". */
-export function formatPrices(priceIn: number, priceOut: number): string {
+/** Model prices per million tokens, e.g. "0,1 / 0,5 € pro Mio. Token"; without the unit where a caption names it. */
+export function formatPrices(priceIn: number, priceOut: number, unit = true): string {
   if (!priceIn && !priceOut) return 'ohne Kosten'
   const f = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 })
-  return `${f(priceIn)} / ${f(priceOut)} € pro Mio. Token`
+  return `${f(priceIn)} / ${f(priceOut)} €${unit ? ' pro Mio. Token' : ''}`
 }
 
 /** One line of text for a log entry. */
