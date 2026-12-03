@@ -15,15 +15,15 @@
       "message0": "fahre %1 cm",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "drive: Fährt eine Strecke geradeaus, negativ heißt rückwärts.",
-      "type": "tool_drive"
+      "tooltip": "fahren: Fährt eine Strecke geradeaus, negativ heißt rückwärts.",
+      "type": "tool_fahren"
     },
     {
       "args0": [
         {
           "max": 720,
           "min": 0,
-          "name": "degrees",
+          "name": "grad",
           "precision": 1,
           "type": "field_number",
           "value": 90
@@ -47,8 +47,8 @@
       "message0": "drehe %1 Grad nach %2",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "turn: Dreht auf der Stelle, positiv ist rechts.",
-      "type": "tool_turn"
+      "tooltip": "drehen: Dreht auf der Stelle, positiv ist rechts.",
+      "type": "tool_drehen"
     },
     {
       "args0": [
@@ -77,7 +77,7 @@
         {
           "max": 720,
           "min": 0,
-          "name": "degrees",
+          "name": "grad",
           "precision": 1,
           "type": "field_number",
           "value": 90
@@ -87,15 +87,15 @@
       "message0": "fahre eine Kurve nach %1\nmit Radius %2 cm, %3 Grad weit",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "drive_arc: Fährt eine Kurve oder einen Kreis, positiv ist rechts, auf Wunsch bis zu einer Farbe.",
-      "type": "tool_drive_arc"
+      "tooltip": "kurve_fahren: Fährt eine Kurve oder einen Kreis, positiv ist rechts, auf Wunsch bis zu einer Farbe.",
+      "type": "tool_kurve_fahren"
     },
     {
       "args0": [
         {
           "max": 300,
           "min": 1,
-          "name": "max_cm",
+          "name": "hoechstens_cm",
           "precision": 1,
           "type": "field_number",
           "value": 100
@@ -103,13 +103,13 @@
         {
           "max": 100,
           "min": 3,
-          "name": "stop_below_cm",
+          "name": "stopp_wand_cm",
           "precision": 1,
           "type": "field_number",
           "value": 15
         },
         {
-          "name": "stop_on_color",
+          "name": "stopp_farbe",
           "options": [
             [
               "egal",
@@ -155,21 +155,21 @@
       "message0": "fahre geradeaus, höchstens %1 cm,\nbis eine Wand näher als %2 cm ist\noder der Boden %3 ist",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "drive_until: Fährt, bis eine Wand nah ist, eine Farbe kommt oder die Strecke erreicht ist.",
-      "type": "tool_drive_until"
+      "tooltip": "fahren_bis: Fährt, bis eine Wand nah ist, eine Farbe kommt oder die Strecke erreicht ist.",
+      "type": "tool_fahren_bis"
     },
     {
       "args0": [
         {
-          "name": "direction",
+          "name": "richtung",
           "options": [
             [
               "links",
-              "left"
+              "links"
             ],
             [
               "rechts",
-              "right"
+              "rechts"
             ]
           ],
           "type": "field_dropdown"
@@ -177,7 +177,7 @@
         {
           "max": 200,
           "min": 10,
-          "name": "min_cm",
+          "name": "min_frei_cm",
           "precision": 1,
           "type": "field_number",
           "value": 40
@@ -187,13 +187,13 @@
       "message0": "drehe nach %1, bis vorne %2 cm frei sind",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "turn_until_clear: Dreht sich, bis vorne genug Platz ist.",
-      "type": "tool_turn_until_clear"
+      "tooltip": "drehen_bis_frei: Dreht sich, bis vorne genug Platz ist.",
+      "type": "tool_drehen_bis_frei"
     },
     {
       "args0": [
         {
-          "name": "stop_on_color",
+          "name": "stopp_farbe",
           "options": [
             [
               "zur Kreuzung",
@@ -237,7 +237,7 @@
         {
           "max": 300,
           "min": 1,
-          "name": "max_cm",
+          "name": "hoechstens_cm",
           "precision": 1,
           "type": "field_number",
           "value": 100
@@ -247,23 +247,23 @@
       "message0": "folge der Linie bis %1,\nhöchstens %2 cm",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "follow_line_until: Folgt einer Linie bis zu einer Farbe, einer Kreuzung oder ihrem Ende.",
-      "type": "tool_follow_line_until"
+      "tooltip": "linie_folgen_bis: Folgt einer Linie bis zu einer Farbe, einer Kreuzung oder ihrem Ende.",
+      "type": "tool_linie_folgen_bis"
     },
     {
       "colour": "#2b6cee",
       "message0": "fahre den Weg zurück zum Anfang",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "retrace_path: Fährt den bisherigen Weg zurück zum Anfang.",
-      "type": "tool_retrace_path"
+      "tooltip": "rueckweg: Fährt den bisherigen Weg zurück zum Anfang.",
+      "type": "tool_rueckweg"
     },
     {
       "args0": [
         {
           "max": 180,
           "min": -180,
-          "name": "from_deg",
+          "name": "von_grad",
           "precision": 1,
           "type": "field_number",
           "value": -90
@@ -271,17 +271,17 @@
         {
           "max": 180,
           "min": -180,
-          "name": "to_deg",
+          "name": "bis_grad",
           "precision": 1,
           "type": "field_number",
           "value": 90
         },
         {
-          "name": "face",
+          "name": "ausrichten",
           "options": [
             [
               "in die freieste Richtung",
-              "best"
+              "freieste"
             ],
             [
               "wieder nach vorn",
@@ -295,21 +295,21 @@
       "message0": "schau dich um von %1 bis %2 Grad\nund schau dann %3",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "scan: Dreht sich und misst rundum, dann schaut er in die freieste Richtung.",
-      "type": "tool_scan"
+      "tooltip": "umschauen: Dreht sich und misst rundum, dann schaut er in die freieste Richtung.",
+      "type": "tool_umschauen"
     },
     {
       "colour": "#1f9d55",
       "message0": "lies die Sensoren",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "read_sensors: Liest Abstand, Bodenfarbe, Linie, Richtung und Akku.",
-      "type": "tool_read_sensors"
+      "tooltip": "sensoren_lesen: Liest Abstand, Bodenfarbe, Linie, Richtung und Akku.",
+      "type": "tool_sensoren_lesen"
     },
     {
       "args0": [
         {
-          "name": "event",
+          "name": "ereignis",
           "options": [
             [
               "ein Hindernis",
@@ -349,7 +349,7 @@
         {
           "max": 60,
           "min": 1,
-          "name": "timeout_s",
+          "name": "hoechstens_s",
           "precision": 1,
           "type": "field_number",
           "value": 10
@@ -359,13 +359,13 @@
       "message0": "warte auf %1, höchstens %2 Sekunden",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "wait_for: Wartet auf ein Ereignis, etwa einen Knopfdruck.",
-      "type": "tool_wait_for"
+      "tooltip": "warten_auf: Wartet auf ein Ereignis, etwa einen Knopfdruck.",
+      "type": "tool_warten_auf"
     },
     {
       "args0": [
         {
-          "name": "color",
+          "name": "farbe",
           "options": [
             [
               "rot",
@@ -411,8 +411,8 @@
       "message0": "Licht %1",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "set_leds: Schaltet die Lichter in einer Farbe.",
-      "type": "tool_set_leds"
+      "tooltip": "licht: Schaltet die Lichter in einer Farbe.",
+      "type": "tool_licht"
     },
     {
       "args0": [
@@ -427,13 +427,13 @@
       "message0": "zeige %1",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "show_text: Zeigt bis zu 60 Zeichen auf dem Display.",
-      "type": "tool_show_text"
+      "tooltip": "text_anzeigen: Zeigt bis zu 60 Zeichen auf dem Display.",
+      "type": "tool_text_anzeigen"
     },
     {
       "args0": [
         {
-          "name": "name",
+          "name": "ton",
           "options": [
             [
               "hello",
@@ -471,16 +471,16 @@
       "message0": "spiele den Ton %1",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "play_sound: Spielt einen Ton.",
-      "type": "tool_play_sound"
+      "tooltip": "ton_abspielen: Spielt einen Ton.",
+      "type": "tool_ton_abspielen"
     },
     {
       "colour": "#8a4fff",
       "message0": "blinke und piepe",
       "nextStatement": null,
       "previousStatement": null,
-      "tooltip": "identify: Blinkt und piept, damit ihr euren Roboter findet.",
-      "type": "tool_identify"
+      "tooltip": "blinken: Blinkt und piept, damit ihr euren Roboter findet.",
+      "type": "tool_blinken"
     },
     {
       "colour": "#5c6675",
@@ -1081,31 +1081,31 @@
         "contents": [
           {
             "kind": "block",
-            "type": "tool_drive"
+            "type": "tool_fahren"
           },
           {
             "kind": "block",
-            "type": "tool_turn"
+            "type": "tool_drehen"
           },
           {
             "kind": "block",
-            "type": "tool_drive_arc"
+            "type": "tool_kurve_fahren"
           },
           {
             "kind": "block",
-            "type": "tool_drive_until"
+            "type": "tool_fahren_bis"
           },
           {
             "kind": "block",
-            "type": "tool_turn_until_clear"
+            "type": "tool_drehen_bis_frei"
           },
           {
             "kind": "block",
-            "type": "tool_follow_line_until"
+            "type": "tool_linie_folgen_bis"
           },
           {
             "kind": "block",
-            "type": "tool_retrace_path"
+            "type": "tool_rueckweg"
           }
         ],
         "kind": "category",
@@ -1116,15 +1116,15 @@
         "contents": [
           {
             "kind": "block",
-            "type": "tool_scan"
+            "type": "tool_umschauen"
           },
           {
             "kind": "block",
-            "type": "tool_read_sensors"
+            "type": "tool_sensoren_lesen"
           },
           {
             "kind": "block",
-            "type": "tool_wait_for"
+            "type": "tool_warten_auf"
           }
         ],
         "kind": "category",
@@ -1135,19 +1135,19 @@
         "contents": [
           {
             "kind": "block",
-            "type": "tool_set_leds"
+            "type": "tool_licht"
           },
           {
             "kind": "block",
-            "type": "tool_show_text"
+            "type": "tool_text_anzeigen"
           },
           {
             "kind": "block",
-            "type": "tool_play_sound"
+            "type": "tool_ton_abspielen"
           },
           {
             "kind": "block",
-            "type": "tool_identify"
+            "type": "tool_blinken"
           }
         ],
         "kind": "category",

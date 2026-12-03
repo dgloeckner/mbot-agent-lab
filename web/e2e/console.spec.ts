@@ -17,16 +17,16 @@ test.afterAll(async () => {
   await lab?.stop()
 })
 
-test('drive by hand in the Werkzeuge tab, then the console is off during a run', async ({ page }) => {
+test('fahren by hand in the Werkzeuge tab, then the console is off during a run', async ({ page }) => {
   await page.goto(lab.page(team))
   await page.getByRole('tab', { name: 'Werkzeuge' }).click()
   const panel = page.locator('.tools-panel')
   await expect(panel.locator('.tool-tag', { hasText: 'nur Agent' }).first()).toBeVisible()
   await page.locator('.side-pane').screenshot({ path: join(SHOTS, 'console-list.png') })
 
-  // Open drive, enter 20, run it.
-  await panel.getByRole('button', { name: /^drive\b/ }).first().click()
-  const form = panel.getByRole('form', { name: 'drive ausführen' })
+  // Open fahren, enter 20, run it.
+  await panel.getByRole('button', { name: /^fahren\b/ }).first().click()
+  const form = panel.getByRole('form', { name: 'fahren ausführen' })
   await form.getByLabel('cm', { exact: true }).fill('20')
   await form.getByRole('button', { name: 'Ausführen' }).click()
   await expect(form.locator('.console-result p')).toHaveText(/Fertig, \d+ cm gefahren/)
@@ -46,7 +46,7 @@ test('drive by hand in the Werkzeuge tab, then the console is off during a run',
   const ihr = page.locator('.log-line[data-group="team"][data-kind="tool"]')
   await expect(ihr).toHaveCount(2)
   await expect(ihr.first().locator('.log-who')).toHaveText('Ihr')
-  await expect(ihr.first()).toContainText('drive(cm: 20)')
+  await expect(ihr.first()).toContainText('fahren(cm: 20)')
   await expect(page.getByRole('button', { name: 'Selbst steuern' })).toBeVisible()
   await page.locator('.side-pane').screenshot({ path: join(SHOTS, 'console-protocol.png') })
 
@@ -54,7 +54,7 @@ test('drive by hand in the Werkzeuge tab, then the console is off during a run',
   await lab.teamCall(team, 'POST', '/prompt', { text: 'Warte auf dein Team.' })
   await lab.teamCall(team, 'POST', '/start')
   await page.getByRole('tab', { name: 'Werkzeuge' }).click()
-  await panel.getByRole('button', { name: /^drive\b/ }).first().click()
+  await panel.getByRole('button', { name: /^fahren\b/ }).first().click()
   await expect(page.locator('.console-hint')).toContainText('Erst anhalten')
   await expect(form.getByRole('button', { name: 'Ausführen' })).toBeDisabled()
   await page.locator('.side-pane').screenshot({ path: join(SHOTS, 'console-disabled.png') })
@@ -87,24 +87,24 @@ test('"In den Prompt einfügen" after a reload keeps the first line and says whe
   const panel = page.locator('.tools-panel')
 
   // An agent-only row opens like the others; the insert is a button inside.
-  await panel.getByRole('button', { name: /^say\b/ }).click()
+  await panel.getByRole('button', { name: /^nachricht_an_agenten\b/ }).click()
   await panel.getByRole('button', { name: 'In den Prompt einfügen' }).click()
-  await expect(page.locator('.toast')).toContainText('`say` in den Prompt eingefügt am Ende')
+  await expect(page.locator('.toast')).toContainText('`nachricht_an_agenten` in den Prompt eingefügt am Ende')
   const lines = page.locator('.editor .cm-line')
   await expect(lines.first()).toHaveText('Du steuerst einen kleinen Roboter.')
-  await expect(lines.last()).toHaveText('`say`')
+  await expect(lines.last()).toHaveText('`nachricht_an_agenten`')
   await expect(page.locator('.cm-flash')).toBeVisible()
 
-  // Now the cursor is placed (after `say`): the next one goes there, with a space.
-  await panel.getByRole('button', { name: /^say\b/ }).click() // close
-  await panel.getByRole('button', { name: /^drive\b/ }).first().click()
-  await page.getByRole('form', { name: 'drive ausführen' }).getByRole('button', { name: 'In den Prompt einfügen' }).click()
-  await expect(lines.last()).toHaveText('`say` `drive`')
+  // Now the cursor is placed (after `nachricht_an_agenten`): the next one goes there, with a space.
+  await panel.getByRole('button', { name: /^nachricht_an_agenten\b/ }).click() // close
+  await panel.getByRole('button', { name: /^fahren\b/ }).first().click()
+  await page.getByRole('form', { name: 'fahren ausführen' }).getByRole('button', { name: 'In den Prompt einfügen' }).click()
+  await expect(lines.last()).toHaveText('`nachricht_an_agenten` `fahren`')
   await expect(lines.first()).toHaveText('Du steuerst einen kleinen Roboter.')
 
   // From the tool editor: the prompt comes into view, the toast says where the editor went.
   await page.getByRole('tab', { name: 'Werkzeug bauen' }).click()
-  await page.getByRole('form', { name: 'drive ausführen' }).getByRole('button', { name: 'In den Prompt einfügen' }).click()
+  await page.getByRole('form', { name: 'fahren ausführen' }).getByRole('button', { name: 'In den Prompt einfügen' }).click()
   await expect(page.getByRole('tab', { name: 'Prompt', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('.toast')).toContainText('Werkzeug bauen')
 
@@ -123,19 +123,19 @@ test('the console on a laptop: fields in signature order, a missing value caught
   await page.getByRole('tab', { name: 'Werkzeuge' }).click()
   const panel = page.locator('.tools-panel')
 
-  // scan: the fields stand in the order of its signature, optional ones say so.
-  await panel.getByRole('button', { name: /^scan\b/ }).click()
-  const scan = page.getByRole('form', { name: 'scan ausführen' })
+  // umschauen: the fields stand in the order of its signature, optional ones say so.
+  await panel.getByRole('button', { name: /^umschauen\b/ }).click()
+  const scan = page.getByRole('form', { name: 'umschauen ausführen' })
   await expect(scan.locator('.console-field input, .console-field select')).toHaveCount(4)
   const names = await scan.locator('.console-field input, .console-field select').evaluateAll((els) => els.map((e) => e.getAttribute('name')))
-  expect(names).toEqual(['from_deg', 'to_deg', 'step_deg', 'face'])
+  expect(names).toEqual(['von_grad', 'bis_grad', 'schritt_grad', 'ausrichten'])
   await expect(scan.locator('.console-optional').first()).toHaveText('optional')
-  await panel.getByRole('button', { name: /^scan\b/ }).click()
+  await panel.getByRole('button', { name: /^umschauen\b/ }).click()
 
-  // drive without cm: the page says it, nothing reaches the server or the log.
+  // fahren without cm: the page says it, nothing reaches the server or the log.
   const before = lab.serverLines('tool by hand').length
-  await panel.getByRole('button', { name: /^drive\b/ }).first().click()
-  const form = page.getByRole('form', { name: 'drive ausführen' })
+  await panel.getByRole('button', { name: /^fahren\b/ }).first().click()
+  const form = page.getByRole('form', { name: 'fahren ausführen' })
   await form.getByRole('button', { name: 'Ausführen' }).click()
   await expect(form.locator('.console-missing')).toHaveText('Es fehlt das Argument "cm".')
   expect(lab.serverLines('tool by hand').length).toBe(before)

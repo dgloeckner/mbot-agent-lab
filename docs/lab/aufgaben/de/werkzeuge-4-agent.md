@@ -31,4 +31,4 @@ Deine Aufgabe: Bring den Roboter auf das blaue Feld.
 
 - Nutze `labyrinth`, um zum blauen Feld zu kommen.
 - Schau dir das Ergebnis an. Wenn das Werkzeug nicht fertig wurde, überleg, warum, und versuch es noch einmal.
-- Wenn du angekommen bist, ruf `finish` mit einem kurzen Bericht auf.
+- Wenn du angekommen bist, ruf `beenden` mit einem kurzen Bericht auf.

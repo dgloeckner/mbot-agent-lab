@@ -60,14 +60,14 @@ func TestDeployWarning(t *testing.T) {
 		want            []string // parts of the warning; nil: no warning
 	}{
 		{"result words", "Schau dir `reason` an: bei `wall` drehen, bei `color` und `blue` anhalten, `driven_cm` melden.", store.AgentToolsAll, nil},
-		{"argument names", "Gib `max_cm` und `stop_below_cm` an.", store.AgentToolsAll, nil},
-		{"team tool and built-in", "Nutze `quadrat`, dann `drive_until` und `finish`.", store.AgentToolsAll, nil},
+		{"argument names", "Gib `hoechstens_cm` und `stopp_wand_cm` an.", store.AgentToolsAll, nil},
+		{"team tool and built-in", "Nutze `quadrat`, dann `fahren_bis` und `beenden`.", store.AgentToolsAll, nil},
 		{"unknown name", "Nutze `zickzack`.", store.AgentToolsAll, []string{"Im Prompt steht `zickzack`", "Deployt ist trotzdem."}},
 		{"two unknown", "Nutze `zickzack` und `kreis`.", store.AgentToolsAll, []string{"`zickzack`, `kreis`", "Werkzeuge mit diesen Namen"}},
-		{"team tools task keeps finish", "Nutze `quadrat`, `read_sensors` und `finish`.", store.AgentToolsTeam, nil},
-		{"team tools task: built-in outside the list", "Nutze `drive_until` und `turn`, dann `finish`.", store.AgentToolsTeam,
-			[]string{"`drive_until` und `turn` hat euer Agent in dieser Aufgabe nicht.", "Deployt ist trotzdem."}},
-		{"both kinds", "Nutze `drive` und `zickzack`.", store.AgentToolsTeam, []string{"Im Prompt steht `zickzack`", "`drive` hat euer Agent in dieser Aufgabe nicht."}},
+		{"team tools task keeps finish", "Nutze `quadrat`, `sensoren_lesen` und `beenden`.", store.AgentToolsTeam, nil},
+		{"team tools task: built-in outside the list", "Nutze `fahren_bis` und `drehen`, dann `beenden`.", store.AgentToolsTeam,
+			[]string{"`fahren_bis` und `drehen` hat euer Agent in dieser Aufgabe nicht.", "Deployt ist trotzdem."}},
+		{"both kinds", "Nutze `fahren` und `zickzack`.", store.AgentToolsTeam, []string{"Im Prompt steht `zickzack`", "`fahren` hat euer Agent in dieser Aufgabe nicht."}},
 	} {
 		w := s.DeployWarning("team", c.text, c.set, own)
 		if c.want == nil {

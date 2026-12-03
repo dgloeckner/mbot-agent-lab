@@ -48,7 +48,7 @@ func (f *fakeClaude) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 const claudeToolAnswer = `{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5",
  "content":[{"type":"thinking","thinking":"","signature":"sig-1"},
             {"type":"text","text":"Ich fahre los."},
-            {"type":"tool_use","id":"toolu_1","name":"drive","input":{"cm":20}}],
+            {"type":"tool_use","id":"toolu_1","name":"fahren","input":{"cm":20}}],
  "stop_reason":"tool_use","stop_details":null,
  "usage":{"input_tokens":100,"output_tokens":40,"cache_read_input_tokens":800,"cache_creation_input_tokens":100}}`
 
@@ -69,7 +69,7 @@ func claudeClient(t *testing.T, srv *httptest.Server, effort string) *Client {
 	return c
 }
 
-var driveTool = Tool{Name: "drive", Description: "Fährt geradeaus.", Parameters: json.RawMessage(
+var driveTool = Tool{Name: "fahren", Description: "Fährt geradeaus.", Parameters: json.RawMessage(
 	`{"type":"object","properties":{"cm":{"type":"number","minimum":-300}},"required":["cm"],"additionalProperties":false}`)}
 
 func TestClaudeRequestAndResponse(t *testing.T) {
@@ -105,14 +105,14 @@ func TestClaudeRequestAndResponse(t *testing.T) {
 	}
 	tool := req["tools"].([]any)[0].(map[string]any)
 	schema := tool["input_schema"].(map[string]any)
-	if tool["name"] != "drive" || schema["type"] != "object" || schema["additionalProperties"] != false ||
+	if tool["name"] != "fahren" || schema["type"] != "object" || schema["additionalProperties"] != false ||
 		schema["required"].([]any)[0] != "cm" || schema["properties"].(map[string]any)["cm"] == nil {
 		t.Errorf("tool = %v", tool)
 	}
 
 	m := resp.Message
 	if m.Content != "Ich fahre los." || len(m.ToolCalls) != 1 || m.ToolCalls[0].ID != "toolu_1" ||
-		m.ToolCalls[0].Function.Name != "drive" || m.ToolCalls[0].Function.Arguments != `{"cm":20}` {
+		m.ToolCalls[0].Function.Name != "fahren" || m.ToolCalls[0].Function.Arguments != `{"cm":20}` {
 		t.Errorf("message = %+v", m)
 	}
 	// 100 plain + 0.1 * 800 read + 1.25 * 100 written = 305 input units at 4, 40 * 20 output.
@@ -133,7 +133,7 @@ func TestClaudeReplaysThinkingAndGroupsToolResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	history = append(history, resp.Message,
-		Message{Role: RoleTool, ToolCallID: "toolu_1", Name: "drive", Content: `{"ok":true}`},
+		Message{Role: RoleTool, ToolCallID: "toolu_1", Name: "fahren", Content: `{"ok":true}`},
 		Message{Role: RoleUser, Content: `{"von":"Team","text":"weiter"}`},
 	)
 	if _, _, err := c.Chat(context.Background(), Request{Messages: history, Tools: []Tool{driveTool}}); err != nil {
@@ -164,7 +164,7 @@ func TestClaudeReadsHistoryOfOtherProviders(t *testing.T) {
 	_, msgs, err := toAnthropicMessages([]Message{
 		{Role: RoleSystem, Content: "s"},
 		{Role: RoleUser, Content: "los"},
-		{Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "call1", Type: "function", Function: FunctionCall{Name: "drive", Arguments: `{"cm":5}`}}}},
+		{Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "call1", Type: "function", Function: FunctionCall{Name: "fahren", Arguments: `{"cm":5}`}}}},
 		{Role: RoleTool, ToolCallID: "call1", Content: "ok"},
 	})
 	if err != nil {

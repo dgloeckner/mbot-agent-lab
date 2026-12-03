@@ -135,18 +135,18 @@ func find(r *Registry, env *Env, name string) map[string]any {
 func TestRobotParameterOnlyWithSeveralRobots(t *testing.T) {
 	r, _, _ := setup(t, map[string]string{"mbot-1": "Scout"})
 	env := &Env{TeamID: "rot"}
-	drive := find(r, env, "drive")
+	drive := find(r, env, "fahren")
 	if _, ok := drive["properties"].(map[string]any)["robot"]; ok {
 		t.Errorf("single robot must not need a robot parameter: %v", drive)
 	}
-	// The registry offers exactly the tools the catalog (team page) marks as ready.
+	// The registry offers exactly the tools the catalog (team page) lists.
 	offered := map[string]bool{}
 	for _, d := range r.Definitions(env) {
 		offered[d.Name] = true
 	}
 	for _, info := range Catalog {
-		if offered[info.Name] != info.Ready {
-			t.Errorf("%s: catalog ready=%v, offered=%v", info.Name, info.Ready, offered[info.Name])
+		if !offered[info.Name] {
+			t.Errorf("%s is in the catalog but not offered", info.Name)
 		}
 		delete(offered, info.Name)
 	}
@@ -155,7 +155,7 @@ func TestRobotParameterOnlyWithSeveralRobots(t *testing.T) {
 	}
 
 	r2, _, _ := setup(t, map[string]string{"mbot-1": "Scout", "mbot-2": "Träger"})
-	drive = find(r2, env, "drive")
+	drive = find(r2, env, "fahren")
 	robot := drive["properties"].(map[string]any)["robot"].(map[string]any)
 	if got := robot["enum"].([]any); len(got) != 2 || got[0] != "Scout" || got[1] != "Träger" {
 		t.Errorf("robot enum = %v", got)
@@ -163,7 +163,7 @@ func TestRobotParameterOnlyWithSeveralRobots(t *testing.T) {
 	if req := drive["required"].([]any); req[len(req)-1] != "robot" {
 		t.Errorf("robot not required: %v", req)
 	}
-	stop := find(r2, env, "stop")
+	stop := find(r2, env, "anhalten")
 	if enum := stop["properties"].(map[string]any)["robot"].(map[string]any)["enum"].([]any); enum[2] != "alle" {
 		t.Errorf("stop enum = %v", enum)
 	}
@@ -178,19 +178,19 @@ func TestCallRobotTools(t *testing.T) {
 	bus.cmds = nil // assigning robots stops them; only count the tool calls below
 	bus.mu.Unlock()
 
-	got := schemaOf(t, r.Call(ctx, env, "drive_until", `{"max_cm":100,"robot":"träger"}`))
+	got := schemaOf(t, r.Call(ctx, env, "fahren_bis", `{"hoechstens_cm":100,"robot":"träger"}`))
 	if got["ok"] != true || got["reason"] != "wall" || got["driven_cm"] != 42.0 || got["robot"] != "Träger" {
-		t.Errorf("drive_until = %v", got)
+		t.Errorf("fahren_bis = %v", got)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "turn", `{"degrees":90}`))
+	got = schemaOf(t, r.Call(ctx, env, "drehen", `{"grad":90}`))
 	if got["ok"] != false || !strings.Contains(got["error"].(string), "Scout, Träger") {
 		t.Errorf("missing robot = %v", got)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "turn", `{"degrees":90,"robot":"fremd"}`))
+	got = schemaOf(t, r.Call(ctx, env, "drehen", `{"grad":90,"robot":"fremd"}`))
 	if got["ok"] != false {
 		t.Errorf("another team's robot must not be reachable: %v", got)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "drive", `{"robot":"Scout"}`))
+	got = schemaOf(t, r.Call(ctx, env, "fahren", `{"robot":"Scout"}`))
 	if got["ok"] != false || !strings.Contains(got["error"].(string), `"cm"`) {
 		t.Errorf("missing argument = %v", got)
 	}
@@ -198,7 +198,7 @@ func TestCallRobotTools(t *testing.T) {
 	if got["ok"] != false {
 		t.Errorf("unknown tool = %v", got)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "stop", `{"robot":"alle"}`))
+	got = schemaOf(t, r.Call(ctx, env, "anhalten", `{"robot":"alle"}`))
 	if got["ok"] != true || len(got["robots"].([]any)) != 2 {
 		t.Errorf("stop alle = %v", got)
 	}
@@ -234,17 +234,17 @@ func TestAgentNotesTellTheTeamPagesToReload(t *testing.T) {
 			}
 		}
 	}
-	got := schemaOf(t, r.Call(ctx, env, "remember", `{"text":"Wand links"}`))
+	got := schemaOf(t, r.Call(ctx, env, "merken", `{"text":"Wand links"}`))
 	if got["ok"] != true || reloads() != 1 {
 		t.Errorf("remember = %v, want one notes signal", got)
 	}
-	if got = schemaOf(t, r.Call(ctx, env, "forget", `{"note_id":999}`)); got["ok"] != false || reloads() != 0 {
+	if got = schemaOf(t, r.Call(ctx, env, "vergessen", `{"notiz_nr":999}`)); got["ok"] != false || reloads() != 0 {
 		t.Errorf("forget of an unknown note = %v, want no notes signal", got)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "remember", `{"text":"Tür rechts"}`))
+	got = schemaOf(t, r.Call(ctx, env, "merken", `{"text":"Tür rechts"}`))
 	id := fmt.Sprintf("%.0f", got["note_id"])
 	_ = reloads()
-	if got = schemaOf(t, r.Call(ctx, env, "forget", `{"note_id":`+id+`}`)); got["ok"] != true || reloads() != 1 {
+	if got = schemaOf(t, r.Call(ctx, env, "vergessen", `{"notiz_nr":`+id+`}`)); got["ok"] != true || reloads() != 1 {
 		t.Errorf("forget = %v, want one notes signal", got)
 	}
 }
@@ -255,9 +255,9 @@ func TestSayThatReachesNobodyExplainsItself(t *testing.T) {
 	// No agent of another team is running: the runtime reaches nobody.
 	env := &Env{TeamID: "rot", Agents: []string{"Blau"}, Say: func(string, string) []string { return nil }}
 	for to, want := range map[string]string{"alle": "kein Agent eines anderen Teams", "Blau": "Blau hat die Nachricht nicht bekommen"} {
-		got := schemaOf(t, r.Call(ctx, env, "say", `{"to":"`+to+`","text":"Hallo"}`))
+		got := schemaOf(t, r.Call(ctx, env, "nachricht_an_agenten", `{"an":"`+to+`","text":"Hallo"}`))
 		msg, _ := got["error"].(string)
-		if got["ok"] != false || !strings.Contains(msg, want) || !strings.Contains(msg, "show_text") || !strings.Contains(msg, "tell_team") {
+		if got["ok"] != false || !strings.Contains(msg, want) || !strings.Contains(msg, "text_anzeigen") || !strings.Contains(msg, "team_nachricht") {
 			t.Errorf("say to %s = %v, want an error that says why and what to use instead", to, got)
 		}
 		if list, ok := got["delivered"].([]any); !ok || len(list) != 0 {
@@ -266,12 +266,12 @@ func TestSayThatReachesNobodyExplainsItself(t *testing.T) {
 	}
 	env.Say = func(string, string) []string { return []string{"Blau"} }
 	r2, _, _ := setup(t, map[string]string{"mbot-1": "Scout"})
-	got := schemaOf(t, r2.Call(ctx, env, "say", `{"to":"alle","text":"Hallo"}`))
+	got := schemaOf(t, r2.Call(ctx, env, "nachricht_an_agenten", `{"an":"alle","text":"Hallo"}`))
 	if _, failed := got["error"]; failed || got["ok"] != true || fmt.Sprint(got["delivered"]) != "[Blau]" {
 		t.Errorf("delivered say = %v", got)
 	}
 	if d := r.Definitions(env); !strings.Contains(fmt.Sprint(d), "keine Sprachausgabe") {
-		t.Error("the description of say must tell it apart from show_text and tell_team")
+		t.Error("the description of nachricht_an_agenten must tell it apart from text_anzeigen and team_nachricht")
 	}
 }
 
@@ -279,18 +279,18 @@ func TestStopOnColor(t *testing.T) {
 	r, bus, _ := setup(t, map[string]string{"mbot-1": "Scout"})
 	env := &Env{TeamID: "rot"}
 	ctx := context.Background()
-	sent := func(tool string) any {
+	sent := func(robotCmd string) any {
 		bus.mu.Lock()
 		defer bus.mu.Unlock()
-		return bus.args[tool]["stop_on_color"]
+		return bus.args[robotCmd]["stop_on_color"]
 	}
 
 	// The model is offered not_white and change, and no longer the name "any".
-	for _, tool := range []string{"drive_until", "drive_arc", "follow_line_until"} {
-		prop := find(r, env, tool)["properties"].(map[string]any)["stop_on_color"].(map[string]any)
+	for _, tool := range []string{"fahren_bis", "kurve_fahren", "linie_folgen_bis"} {
+		prop := find(r, env, tool)["properties"].(map[string]any)["stopp_farbe"].(map[string]any)
 		enum := fmt.Sprint(prop["enum"])
 		if !strings.Contains(enum, "not_white") || !strings.Contains(enum, "change") || strings.Contains(enum, "any") {
-			t.Errorf("%s: stop_on_color enum = %s", tool, enum)
+			t.Errorf("%s: stopp_farbe enum = %s", tool, enum)
 		}
 		if d, _ := prop["description"].(string); !strings.Contains(d, "beim Start") || !strings.Contains(d, "stop_color_reached") {
 			t.Errorf("%s: the parameter must explain the start rule and the miss itself: %q", tool, d)
@@ -298,17 +298,17 @@ func TestStopOnColor(t *testing.T) {
 	}
 
 	// "any" still works: the robot gets the name it knows.
-	got := schemaOf(t, r.Call(ctx, env, "drive_until", `{"max_cm":50,"stop_on_color":"any"}`))
+	got := schemaOf(t, r.Call(ctx, env, "fahren_bis", `{"hoechstens_cm":50,"stopp_farbe":"any"}`))
 	if got["ok"] != true || sent("drive_until") != "not_white" {
 		t.Errorf("any: result %v, robot got stop_on_color %v, want not_white", got, sent("drive_until"))
 	}
 	for _, v := range []string{"any", "not_white", "change"} {
-		if err := r.CheckArgs("drive_until", map[string]any{"max_cm": 50.0, "stop_on_color": v}); err != nil {
+		if err := r.CheckArgs("fahren_bis", map[string]any{"hoechstens_cm": 50.0, "stopp_farbe": v}); err != nil {
 			t.Errorf("a block with stop_on_color %s: %v", v, err)
 		}
 	}
-	block := map[string]any{"max_cm": 50.0, "stop_on_color": "any"}
-	if _ = r.CheckArgs("drive_until", block); block["stop_on_color"] != "any" {
+	block := map[string]any{"hoechstens_cm": 50.0, "stopp_farbe": "any"}
+	if _ = r.CheckArgs("fahren_bis", block); block["stopp_farbe"] != "any" {
 		t.Errorf("checking a block must not change it: %v", block)
 	}
 
@@ -316,14 +316,14 @@ func TestStopOnColor(t *testing.T) {
 	if got["reason"] != "wall" || got["stop_color_reached"] != false {
 		t.Errorf("missed stop color = %v, want stop_color_reached false", got)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "drive_until", `{"max_cm":50}`))
+	got = schemaOf(t, r.Call(ctx, env, "fahren_bis", `{"hoechstens_cm":50}`))
 	if _, ok := got["stop_color_reached"]; ok {
 		t.Errorf("no stop color asked for, but the result says %v", got)
 	}
 	for _, c := range []struct{ tool, args string }{
-		{"drive_until", `{"max_cm":50,"stop_on_color":"change"}`},
-		{"drive_arc", `{"radius_cm":30,"degrees":90,"stop_on_color":"red"}`},
-		{"follow_line_until", `{"max_cm":50,"stop_on_color":"not_white"}`},
+		{"fahren_bis", `{"hoechstens_cm":50,"stopp_farbe":"change"}`},
+		{"kurve_fahren", `{"radius_cm":30,"grad":90,"stopp_farbe":"red"}`},
+		{"linie_folgen_bis", `{"hoechstens_cm":50,"stopp_farbe":"not_white"}`},
 	} {
 		bus.mu.Lock()
 		bus.reason = protocol.ReasonColor
@@ -346,13 +346,13 @@ func TestDriveArc(t *testing.T) {
 	r, bus, _ := setup(t, map[string]string{"mbot-1": "Scout"})
 	env := &Env{TeamID: "rot"}
 	ctx := context.Background()
-	schema := find(r, env, "drive_arc")
-	if req := schema["required"].([]any); len(req) != 2 || req[0] != "radius_cm" || req[1] != "degrees" {
+	schema := find(r, env, "kurve_fahren")
+	if req := schema["required"].([]any); len(req) != 2 || req[0] != "radius_cm" || req[1] != "grad" {
 		t.Errorf("required = %v", req)
 	}
-	got := schemaOf(t, r.Call(ctx, env, "drive_arc", `{"radius_cm":20,"degrees":-360}`))
+	got := schemaOf(t, r.Call(ctx, env, "kurve_fahren", `{"radius_cm":20,"grad":-360}`))
 	if got["ok"] != true || got["reason"] != "done" {
-		t.Errorf("drive_arc = %v", got)
+		t.Errorf("kurve_fahren = %v", got)
 	}
 	bus.mu.Lock()
 	args := bus.args["drive_arc"]
@@ -360,14 +360,14 @@ func TestDriveArc(t *testing.T) {
 	if len(args) != 2 || args["radius_cm"] != 20.0 || args["deg"] != -360.0 {
 		t.Errorf("robot args = %v, want radius_cm and deg (signed, like turn)", args)
 	}
-	r.Call(ctx, env, "drive_arc", `{"radius_cm":30,"degrees":360,"stop_on_color":"red"}`)
+	r.Call(ctx, env, "kurve_fahren", `{"radius_cm":30,"grad":360,"stopp_farbe":"red"}`)
 	bus.mu.Lock()
 	args = bus.args["drive_arc"]
 	bus.mu.Unlock()
 	if args["stop_on_color"] != "red" || args["deg"] != 360.0 {
 		t.Errorf("robot args = %v, want stop_on_color passed on", args)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "drive_arc", `{"degrees":90}`))
+	got = schemaOf(t, r.Call(ctx, env, "kurve_fahren", `{"grad":90}`))
 	if got["ok"] != false || !strings.Contains(got["error"].(string), `"radius_cm"`) {
 		t.Errorf("missing radius = %v", got)
 	}
@@ -375,9 +375,9 @@ func TestDriveArc(t *testing.T) {
 
 func TestNoRobot(t *testing.T) {
 	r, _, _ := setup(t, nil)
-	got := schemaOf(t, r.Call(context.Background(), &Env{TeamID: "rot"}, "read_sensors", `{}`))
+	got := schemaOf(t, r.Call(context.Background(), &Env{TeamID: "rot"}, "sensoren_lesen", `{}`))
 	if got["ok"] != false || !strings.Contains(got["error"].(string), "kein Roboter") {
-		t.Errorf("read_sensors without robot = %v", got)
+		t.Errorf("sensoren_lesen without robot = %v", got)
 	}
 }
 
@@ -391,17 +391,17 @@ func TestServerTools(t *testing.T) {
 		Say:    func(to, text string) []string { said = append(said, to+":"+text); return []string{to} },
 	}
 
-	got := schemaOf(t, r.Call(ctx, env, "remember", `{"text":"Wand links"}`))
+	got := schemaOf(t, r.Call(ctx, env, "merken", `{"text":"Wand links"}`))
 	if got["ok"] != true {
-		t.Fatalf("remember = %v", got)
+		t.Fatalf("merken = %v", got)
 	}
 	notes, _ := st.ListNotes(ctx, store.TeamTask{Team: "rot", Task: "a1"})
 	if len(notes) != 1 || notes[0].Author != "agent" {
 		t.Errorf("notes = %+v", notes)
 	}
-	got = schemaOf(t, r.Call(ctx, env, "forget", `{"note_id":`+jsonNum(got["note_id"])+`}`))
+	got = schemaOf(t, r.Call(ctx, env, "vergessen", `{"notiz_nr":`+jsonNum(got["note_id"])+`}`))
 	if got["ok"] != true {
-		t.Errorf("forget = %v", got)
+		t.Errorf("vergessen = %v", got)
 	}
 	for _, kind := range []string{store.EventNoteAdded, store.EventNoteDeleted} {
 		evs, _ := st.Events(ctx, kind)
@@ -410,25 +410,27 @@ func TestServerTools(t *testing.T) {
 		}
 	}
 
-	sayDef := find(r, env, "say")
-	to := sayDef["properties"].(map[string]any)["to"].(map[string]any)["enum"].([]any)
+	sayDef := find(r, env, "nachricht_an_agenten")
+	to := sayDef["properties"].(map[string]any)["an"].(map[string]any)["enum"].([]any)
 	if len(to) != 2 || to[0] != "Blau" || to[1] != "alle" {
 		t.Errorf("say enum = %v", to)
 	}
 	for i := 0; i < 3; i++ {
-		got = schemaOf(t, r.Call(ctx, env, "say", `{"to":"Blau","text":"Hallo"}`))
+		got = schemaOf(t, r.Call(ctx, env, "nachricht_an_agenten", `{"an":"Blau","text":"Hallo"}`))
 	}
 	if got["ok"] != false || len(said) != 2 {
 		t.Errorf("say budget not enforced: %v, said %v", got, said)
 	}
 
-	_ = schemaOf(t, r.Call(ctx, env, "finish", `{"report":"Fertig"}`))
+	_ = schemaOf(t, r.Call(ctx, env, "beenden", `{"bericht":"Fertig"}`))
 	if finished != "Fertig" {
 		t.Errorf("finish report = %q", finished)
 	}
 
 	done := make(chan map[string]any)
-	go func() { done <- schemaOf(t, r.Call(ctx, env, "wait_for", `{"event":"button_a","timeout_s":5}`)) }()
+	go func() {
+		done <- schemaOf(t, r.Call(ctx, env, "warten_auf", `{"ereignis":"button_a","hoechstens_s":5}`))
+	}()
 	time.Sleep(30 * time.Millisecond)
 	bus.deliver("lab/mbot-3/event", `{"kind":"button_a","seq":1,"t_ms":1}`) // other team: ignored
 	bus.deliver("lab/mbot-1/event", `{"kind":"clap","seq":2,"t_ms":2}`)     // other kind: ignored
@@ -436,10 +438,10 @@ func TestServerTools(t *testing.T) {
 	select {
 	case got = <-done:
 		if got["ok"] != true || got["robot"] != "Scout" {
-			t.Errorf("wait_for = %v", got)
+			t.Errorf("warten_auf = %v", got)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("wait_for did not return")
+		t.Fatal("warten_auf did not return")
 	}
 }
 
@@ -456,10 +458,10 @@ func TestGoalToolsPassArguments(t *testing.T) {
 	bus.cmds = nil
 	bus.mu.Unlock()
 	for _, call := range [][2]string{
-		{"turn_until_clear", `{"direction":"left","min_cm":50}`},
-		{"scan", `{"from_deg":-45,"to_deg":45}`},
-		{"follow_line_until", `{"max_cm":120,"stop_on_color":"blue"}`},
-		{"retrace_path", `{}`},
+		{"drehen_bis_frei", `{"richtung":"links","min_frei_cm":50}`},
+		{"umschauen", `{"von_grad":-45,"bis_grad":45}`},
+		{"linie_folgen_bis", `{"hoechstens_cm":120,"stopp_farbe":"blue"}`},
+		{"rueckweg", `{}`},
 	} {
 		got := schemaOf(t, r.Call(context.Background(), env, call[0], call[1]))
 		if got["ok"] != true {
@@ -472,7 +474,7 @@ func TestGoalToolsPassArguments(t *testing.T) {
 	if strings.Join(bus.cmds, ",") != strings.Join(want, ",") {
 		t.Errorf("commands = %v", bus.cmds)
 	}
-	if got := schemaOf(t, r.Call(context.Background(), env, "turn_until_clear", `{}`)); got["ok"] != false {
+	if got := schemaOf(t, r.Call(context.Background(), env, "drehen_bis_frei", `{}`)); got["ok"] != false {
 		t.Errorf("missing direction must fail: %v", got)
 	}
 }
@@ -480,18 +482,18 @@ func TestGoalToolsPassArguments(t *testing.T) {
 func TestScope(t *testing.T) {
 	r, _, _ := setup(t, map[string]string{"mbot-1": "Scout", "mbot-2": "Träger"})
 	env := &Env{TeamID: "rot"}
-	scout := r.Scope(env, "drive", `{"cm":10,"robot":"scout"}`)
-	traeger := r.Scope(env, "turn", `{"degrees":90,"robot":"Träger"}`)
-	all := r.Scope(env, "stop", `{"robot":"alle"}`)
-	shared := r.Scope(env, "wait_for", `{"event":"clap","timeout_s":5}`)
+	scout := r.Scope(env, "fahren", `{"cm":10,"robot":"scout"}`)
+	traeger := r.Scope(env, "drehen", `{"grad":90,"robot":"Träger"}`)
+	all := r.Scope(env, "anhalten", `{"robot":"alle"}`)
+	shared := r.Scope(env, "warten_auf", `{"ereignis":"clap","hoechstens_s":5}`)
 	if len(scout.Robots) != 1 || scout.Robots[0] != "mbot-1" || len(all.Robots) != 2 || !shared.Shared {
 		t.Fatalf("scopes: %+v %+v %+v", scout, all, shared)
 	}
 	for _, bad := range []Scope{
-		r.Scope(env, "drive", `{"cm":10,"robot":"fremd"}`), // another team's robot
-		r.Scope(env, "drive", `{"cm":10}`),                 // no robot named
+		r.Scope(env, "fahren", `{"cm":10,"robot":"fremd"}`), // another team's robot
+		r.Scope(env, "fahren", `{"cm":10}`),                 // no robot named
 		r.Scope(env, "fly", `{}`),
-		r.Scope(env, "drive", `kein json`),
+		r.Scope(env, "fahren", `kein json`),
 	} {
 		if bad.Shared || len(bad.Robots) > 0 || bad.Overlaps(shared) || bad.Overlaps(scout) {
 			t.Errorf("a failing call must overlap nothing: %+v", bad)
@@ -511,6 +513,49 @@ func TestScope(t *testing.T) {
 	for _, c := range cases {
 		if c.a.Overlaps(c.b) != c.want || c.b.Overlaps(c.a) != c.want {
 			t.Errorf("%+v overlaps %+v: want %v", c.a, c.b, c.want)
+		}
+	}
+}
+
+// tempo words reach the robot as its speed; the robot protocol keeps "speed".
+func TestTempoWordsBecomeTheRobotSpeed(t *testing.T) {
+	r, bus, _ := setup(t, map[string]string{"mbot-1": "Scout"})
+	env := &Env{TeamID: "rot"}
+	ctx := context.Background()
+	time.Sleep(20 * time.Millisecond) // let the stops from assigning the robot pass
+
+	r.Call(ctx, env, "fahren", `{"cm":10,"tempo":"schnell"}`)
+	bus.mu.Lock()
+	if got := bus.args["drive"]["speed"]; got != 70.0 {
+		t.Errorf("schnell: speed = %v, want 70", got)
+	}
+	bus.mu.Unlock()
+
+	r.Call(ctx, env, "fahren", `{"cm":10,"tempo":"langsam"}`)
+	bus.mu.Lock()
+	if got := bus.args["drive"]["speed"]; got != 20.0 {
+		t.Errorf("langsam: speed = %v, want 20", got)
+	}
+	bus.mu.Unlock()
+
+	r.Call(ctx, env, "fahren", `{"cm":10}`)
+	bus.mu.Lock()
+	if _, ok := bus.args["drive"]["speed"]; ok {
+		t.Errorf("without tempo the robot keeps its default: %v", bus.args["drive"])
+	}
+	bus.mu.Unlock()
+
+	got := schemaOf(t, r.Call(ctx, env, "fahren", `{"cm":10,"tempo":"turbo"}`))
+	if got["ok"] != false {
+		t.Errorf("unknown tempo word must be refused: %v", got)
+	}
+	for _, name := range []string{"fahren", "kurve_fahren", "fahren_bis", "linie_folgen_bis"} {
+		props := find(r, env, name)["properties"].(map[string]any)
+		if _, ok := props["speed"]; ok {
+			t.Errorf("%s still takes speed", name)
+		}
+		if _, ok := props["tempo"]; !ok {
+			t.Errorf("%s has no tempo", name)
 		}
 	}
 }

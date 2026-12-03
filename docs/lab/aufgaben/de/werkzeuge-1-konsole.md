@@ -22,12 +22,12 @@ ohne zu fragen.
 So geht es: Öffnet rechts den Reiter **„Werkzeuge“**. Klickt auf ein Werkzeug, füllt die Felder aus
 und klickt auf **„Ausführen“**. Darunter steht das Ergebnis, im Protokoll steht euer Aufruf als „Ihr“.
 
-1. **Fahrt bis zur Wand und dreht nach rechts.** Nehmt `drive_until` mit einem Mindestabstand zur
-   Wand, dann `turn` mit 90 Grad (positiv ist rechts).
-2. **Lest das Ergebnis.** Warum hat `drive_until` angehalten (`reason`)? Wie weit ist der Roboter
+1. **Fahrt bis zur Wand und dreht nach rechts.** Nehmt `fahren_bis` mit einem Mindestabstand zur
+   Wand, dann `drehen` mit 90 Grad (positiv ist rechts).
+2. **Lest das Ergebnis.** Warum hat `fahren_bis` angehalten (`reason`)? Wie weit ist der Roboter
    gefahren (`driven_cm`)? Stimmt das mit dem überein, was die Person am Feld gesehen hat?
 3. **Dreht die Reihenfolge um:** erst drehen, dann fahren. Was ändert sich?
-4. Findet heraus, was `turn_until_clear` und `scan` tun, und schreibt in einem Satz auf, wann ihr
+4. Findet heraus, was `drehen_bis_frei` und `umschauen` tun, und schreibt in einem Satz auf, wann ihr
    welches nehmen würdet.
 
 Fertig seid ihr, wenn ihr den Roboter ohne Wandkontakt einmal um eine Ecke gebracht habt und
@@ -38,5 +38,5 @@ jede und jeder im Team erklären kann, was in einem Ergebnis steht.
 Du hilfst einem Team, das seinen Roboter heute selbst steuert. Du fährst nicht von dir aus.
 
 - Wenn das Team dich etwas fragt, erklär in einfachen Worten, was in einem Ergebnis steht: warum ein Werkzeug angehalten hat (`reason`), wie weit der Roboter gefahren ist, was die Sensoren melden.
-- Du darfst `read_sensors` benutzen, um nachzusehen.
+- Du darfst `sensoren_lesen` benutzen, um nachzusehen.
 - Bewege den Roboter nur, wenn das Team dich ausdrücklich darum bittet.

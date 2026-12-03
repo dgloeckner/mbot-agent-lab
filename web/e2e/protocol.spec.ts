@@ -58,7 +58,7 @@ test('lab events on every tab, new entries below, Stopp answers, read stays read
   await log.evaluate((el) => el.scrollTo({ top: 0 }))
   await log.dispatchEvent('scroll')
   const robots = (await lab.teamCall(team, 'GET', '/api/session')).robots.map((r: any) => r.alias)
-  await lab.teamCall(team, 'POST', '/tools/read_sensors', { robot: robots[0] })
+  await lab.teamCall(team, 'POST', '/tools/sensoren_lesen', { robot: robots[0] })
   const below = page.locator('.new-below')
   await expect(below).toBeVisible()
   await below.click()

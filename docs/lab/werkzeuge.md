@@ -60,11 +60,11 @@ verschobene Blöcke. Mit „Vergleichen mit“ lassen sich zwei beliebige Versio
 
 Vor Stufe 1 oder 2, etwa zehn Minuten, auf dem Linienfeld (`feld/`), am Beamer:
 
-1. In der Konsole Schritt für Schritt: `read_sensors` zeigt, wo die Linie unter dem Roboter
-   liegt (`line`: links, Mitte, rechts). Dann ein paar Zentimeter `drive`, ein paar Grad `turn`,
-   wieder `read_sensors` … Das Publikum sagt an, was als Nächstes kommt. Nach einer Minute ist
+1. In der Konsole Schritt für Schritt: `sensoren_lesen` zeigt, wo die Linie unter dem Roboter
+   liegt (`line`: links, Mitte, rechts). Dann ein paar Zentimeter `fahren`, ein paar Grad `drehen`,
+   wieder `sensoren_lesen` … Das Publikum sagt an, was als Nächstes kommt. Nach einer Minute ist
    klar: Das ist mühsam, und jede Entscheidung braucht eine Messung.
-2. Dann das eingebaute Werkzeug `follow_line_until`: ein Aufruf, und der Roboter folgt der Linie
+2. Dann das eingebaute Werkzeug `linie_folgen_bis`: ein Aufruf, und der Roboter folgt der Linie
    bis zur Kreuzung. Die schnelle Regelschleife läuft auf dem Roboter.
 
 Botschaft: Ein gutes Werkzeug nimmt dem, der entscheidet, die immer gleichen Schritte ab.
@@ -91,8 +91,8 @@ Zwei Faustregeln für die Teams:
 ## Die Challenge
 
 Aufgabe `werkzeuge-5-challenge.md` (mit `agent_tools: team_tools`: Der Agent hat nur die
-deployten eigenen Werkzeuge des Teams und `read_sensors`, `say`, `tell_team`, `remember`,
-`forget`, `finish`).
+deployten eigenen Werkzeuge des Teams und `sensoren_lesen`, `nachricht_an_agenten`,
+`team_nachricht`, `merken`, `vergessen`, `beenden`).
 
 | Runde | Labyrinth | Dauer (Richtwert) |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ zum Ziel, Modellaufrufe, Eingriffe und die Werkzeuge, die der Agent hatte.
 
 1. Jeden Lauf mit „Lauf starten“ beim Team starten (oder das Team startet selbst).
 2. Nach dem Lauf „✓ geschafft“ oder „✗ nicht“: Ob der Roboter auf dem blauen Feld steht,
-   entscheidet ihr. Der Agent meldet mit `finish` nur, dass er fertig zu sein glaubt.
+   entscheidet ihr. Der Agent meldet mit `beenden` nur, dass er fertig zu sein glaubt.
 3. Fasst jemand den Roboter während des Laufs an: „+ von Hand bewegt“. Stopps des Teams und
    Werkzeuge, die das Team vor dem Lauf selbst ausgeführt hat, zählt der Server selbst.
 4. Die Rangliste: zuerst geschaffte Läufe, dann wenigste Modellaufrufe, dann kürzeste Zeit;

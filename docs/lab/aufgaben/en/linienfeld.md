@@ -13,7 +13,7 @@ Between the junctions there are color stripes. They are a code:
 - (0,0) is bottom left. x grows to the east, y to the north.
 
 Your robot starts at a junction it does not know. **Get it to junction (2,3).** There it reports
-with `finish`.
+with `beenden`.
 
 No tool tells the agent where it is. It only sees which colors passed under the robot. How it
 works out its position from that has to be in your prompt.
@@ -32,11 +32,11 @@ Before a junction come two stripes: first y, then x of the junction you are reac
 
 You do not know your position. No tool tells you.
 Read the `floor` field after every move. The outer letters show the stripe color.
-After every junction, note your position and heading with `remember`.
+After every junction, note your position and heading with `merken`.
 Keep your heading as a compass angle: north 0, east 90, south 180, west 270.
 A turn to the right adds, a turn to the left subtracts.
 If a color does not match what you expected, work out your position again.
 
 # Task
 
-Drive to junction (2,3) and report there with `finish`.
+Drive to junction (2,3) and report there with `beenden`.

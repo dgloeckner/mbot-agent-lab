@@ -147,8 +147,8 @@ class NoisySkillTest(unittest.TestCase):
         self.assertEqual(r["reason"], "line_lost", r)
         self.assertTrue(45 < r["data"]["driven_cm"] < 75, r)
 
-    def test_unfinished_skill_says_so(self):
-        r = SkillRun({"walls": box(100, 100), "start": {"x": 50, "y": 50, "heading": 0}}, seed=None).run("gesture", {"kind": "nod"})
+    def test_unknown_skill_says_so(self):
+        r = SkillRun({"walls": box(100, 100), "start": {"x": 50, "y": 50, "heading": 0}}, seed=None).run("play_melody", {"notes": []})
         self.assertEqual(r["reason"], "error")
 
 

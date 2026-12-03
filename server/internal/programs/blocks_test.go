@@ -65,12 +65,12 @@ func TestConversionRefusals(t *testing.T) {
 		name, state, block, want string
 	}{
 		{"unknown block type", startWith(`{"type":"fly_away","id":"f"}`), "f", "kenne ich nicht"},
-		{"agent-only tool", startWith(`{"type":"tool_finish","id":"f","fields":{"report":"x"}}`), "f", "nur der Agent"},
-		{"value out of range", startWith(`{"type":"tool_drive","id":"d","fields":{"cm":900}}`), "d", "zwischen -300 und 300"},
+		{"agent-only tool", startWith(`{"type":"tool_beenden","id":"f","fields":{"bericht":"x"}}`), "f", "nur der Agent"},
+		{"value out of range", startWith(`{"type":"tool_fahren","id":"d","fields":{"cm":900}}`), "d", "zwischen -300 und 300"},
 		{"repeat 21", startWith(`{"type":"repeat_times","id":"r","fields":{"TIMES":21}}`), "r", "1 bis 20"},
-		{"loose block", startWith(`{"type":"tool_drive","id":"d","fields":{"cm":20}}`) + `,{"type":"tool_turn","id":"lose","x":200,"y":0,"fields":{"degrees":90,"dir":"right"}}`, "lose", "hängt an nichts"},
-		{"two starts", startWith(`{"type":"tool_drive","id":"d","fields":{"cm":20}}`) + `,{"type":"program_start","id":"s2","x":300,"y":0}`, "s2", "mehr als einen Start"},
-		{"no start", `{"type":"tool_drive","id":"d","x":0,"y":0,"fields":{"cm":20}}`, "", "fehlt der Block"},
+		{"loose block", startWith(`{"type":"tool_fahren","id":"d","fields":{"cm":20}}`) + `,{"type":"tool_drehen","id":"lose","x":200,"y":0,"fields":{"grad":90,"dir":"right"}}`, "lose", "hängt an nichts"},
+		{"two starts", startWith(`{"type":"tool_fahren","id":"d","fields":{"cm":20}}`) + `,{"type":"program_start","id":"s2","x":300,"y":0}`, "s2", "mehr als einen Start"},
+		{"no start", `{"type":"tool_fahren","id":"d","x":0,"y":0,"fields":{"cm":20}}`, "", "fehlt der Block"},
 		{"missing condition", startWith(`{"type":"if","id":"i"}`), "i", "fehlt die Bedingung"},
 	}
 	for _, c := range cases {
@@ -90,13 +90,13 @@ func TestConversionRefusals(t *testing.T) {
 func TestNotAndDirection(t *testing.T) {
 	s := state(`{"type":"program_start","id":"s","next":{"block":{"type":"if","id":"i","inputs":{
 		"COND":{"block":{"type":"cond_not","id":"n","inputs":{"COND":{"block":{"type":"cond_sensor_floor","id":"c","fields":{"VALUE":"b"}}}}}},
-		"DO":{"block":{"type":"tool_drive_arc","id":"a","fields":{"dir":"left","radius_cm":30,"degrees":180},
-			"next":{"block":{"type":"tool_drive_until","id":"u","fields":{"max_cm":50,"stop_below_cm":10,"stop_on_color":"none"}}}}}}}}}`)
+		"DO":{"block":{"type":"tool_kurve_fahren","id":"a","fields":{"dir":"left","radius_cm":30,"grad":180},
+			"next":{"block":{"type":"tool_fahren_bis","id":"u","fields":{"hoechstens_cm":50,"stopp_wand_cm":10,"stopp_farbe":"none"}}}}}}}}}`)
 	p, problems := Convert("test_tool", "", s, registry())
 	if len(problems) > 0 {
 		t.Fatal(problems)
 	}
-	want := `{"name":"test_tool","description":"","body":[{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"floor","op":"contains","value":"b","not":true},"body":[{"id":"a","type":"call","tool":"drive_arc","args":{"degrees":-180,"radius_cm":30}},{"id":"u","type":"call","tool":"drive_until","args":{"max_cm":50,"stop_below_cm":10}}]}]}`
+	want := `{"name":"test_tool","description":"","body":[{"id":"i","type":"if","cond":{"id":"c","source":"sensor","field":"floor","op":"contains","value":"b","not":true},"body":[{"id":"a","type":"call","tool":"kurve_fahren","args":{"grad":-180,"radius_cm":30}},{"id":"u","type":"call","tool":"fahren_bis","args":{"hoechstens_cm":50,"stopp_wand_cm":10}}]}]}`
 	if got := normalize(t, p); got != normalize(t, json.RawMessage(want)) {
 		t.Errorf("got %s", got)
 	}

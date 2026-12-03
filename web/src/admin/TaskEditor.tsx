@@ -160,7 +160,7 @@ export default function TaskEditor(p: TaskEditorProps) {
               <input type="checkbox" checked={agentTools === 'team_tools'} onChange={(e) => setAgentTools(e.currentTarget.checked ? 'team_tools' : 'all')} />
               Agent darf nur eigene Werkzeuge des Teams nutzen
             </label>
-            <p class="pool-sub">Für die Challenge: Der Agent hat dann nur die deployten Werkzeuge des Teams und read_sensors, say, tell_team, remember, forget und finish. Von Hand dürfen die Teams weiter alles.</p>
+            <p class="pool-sub">Für die Challenge: Der Agent hat dann nur die deployten Werkzeuge des Teams und sensoren_lesen, nachricht_an_agenten, team_nachricht, merken, vergessen und beenden. Von Hand dürfen die Teams weiter alles.</p>
           </section>
           <section>
             <h3>Startprompt (freiwillig)</h3>

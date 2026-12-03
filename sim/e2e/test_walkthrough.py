@@ -3,7 +3,7 @@
 - The rigid team tool `labyrinth` ("turn right at every wall") reaches the
   blue field in the simple labyrinth and does not in the disturbed one.
 - An agent (the scripted model) with the small cut of tools (`ein_feld`,
-  `rechts`, `links`) and `read_sensors` follows the right-hand wall cell by
+  `rechts`, `links`) and `sensoren_lesen` follows the right-hand wall cell by
   cell and reaches the goal in both.
 
 The small cut needs many tool calls in one wake-up; this test raises
@@ -58,7 +58,7 @@ class Walkthrough(LabCase):
         team = self.team_with_robot("Kleiner Schnitt")
         for name in SMALL_CUT:
             self.save(team, name)
-        dep = self.team_request(team, "POST", "/prompt", {"text": "Folge der rechten Wand Feld für Feld: `rechts`, `read_sensors`, "
+        dep = self.team_request(team, "POST", "/prompt", {"text": "Folge der rechten Wand Feld für Feld: `rechts`, `sensoren_lesen`, "
                                                                      "`ein_feld` oder `links`, bis der Boden blau ist."}, expect=(201,))
         self.assertEqual(sorted(t["name"] for t in dep["tools"] if t["agent"]), sorted(SMALL_CUT))
         start = time.monotonic()

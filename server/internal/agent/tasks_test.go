@@ -59,9 +59,9 @@ func TestRunWorksInTheActiveTask(t *testing.T) {
 
 	f.model.next = func(n int, req llm.Request) llm.Message {
 		if n == 1 {
-			return toolCall("c1", "remember", `{"text":"gelernt in B"}`)
+			return toolCall("c1", "merken", `{"text":"gelernt in B"}`)
 		}
-		return toolCall("c2", "finish", `{"report":"fertig"}`)
+		return toolCall("c2", "beenden", `{"bericht":"fertig"}`)
 	}
 	if err := f.m.Start(ctx, "rot"); err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestConversationSeesTheLastRunOfItsTask(t *testing.T) {
 	f.deploy(t, "rot", "Fahr in A.")
 	f.model.next = func(n int, req llm.Request) llm.Message {
 		if n == 1 {
-			return toolCall("c1", "finish", `{"report":"Bericht aus A"}`)
+			return toolCall("c1", "beenden", `{"bericht":"Bericht aus A"}`)
 		}
 		return llm.Message{Role: llm.RoleAssistant, Content: "Hallo."}
 	}
@@ -178,11 +178,11 @@ func TestRobotReferencesAndRunEvents(t *testing.T) {
 	f.model.next = func(n int, req llm.Request) llm.Message {
 		switch n {
 		case 1:
-			return toolCall("c1", "drive", `{"cm":20}`)
+			return toolCall("c1", "fahren", `{"cm":20}`)
 		case 2:
 			return llm.Message{Role: llm.RoleAssistant, Content: "Ich warte."}
 		}
-		return toolCall("c2", "finish", `{"report":"gefahren"}`)
+		return toolCall("c2", "beenden", `{"bericht":"gefahren"}`)
 	}
 	if err := f.m.Start(ctx, "rot"); err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestRobotReferencesAndRunEvents(t *testing.T) {
 
 	run := f.m.Status("rot").RunID
 	var n int
-	_ = f.st.DB.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tool_calls WHERE run_id = ? AND name = 'drive' AND robot_id = 'mbot-1' AND robot_alias = 'Scout')
+	_ = f.st.DB.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tool_calls WHERE run_id = ? AND name = 'fahren' AND robot_id = 'mbot-1' AND robot_alias = 'Scout')
 		+ (SELECT count(*) FROM messages WHERE run_id = ? AND kind = 'tilted' AND robot_id = 'mbot-1' AND robot_alias = 'Scout')`, run, run).Scan(&n)
 	if n != 2 {
 		t.Errorf("robot references stored: %d of 2", n)

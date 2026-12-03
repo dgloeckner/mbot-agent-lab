@@ -44,7 +44,7 @@ func TestSaveProgramRules(t *testing.T) {
 		t.Fatalf("save quadrat = %+v, %v", p, err)
 	}
 	// Invalid tools are stored and flagged: a built-in name, a broken name, a block out of range.
-	for _, c := range []struct{ name, want string }{{"drive_until", "eingebautes"}, {"Fahre!", "3 bis 30"}} {
+	for _, c := range []struct{ name, want string }{{"fahren_bis", "eingebautes"}, {"Fahre!", "3 bis 30"}} {
 		bad, err := s.SaveProgram(ctx, team.ID, "", c.name, "", example(t, "quadrat"))
 		if err != nil || bad.Valid || !strings.Contains(bad.Problems[0].Text, c.want) {
 			t.Errorf("%s: %+v, %v", c.name, bad, err)

@@ -5,18 +5,18 @@ import type { JSONSchema } from './types'
 const driveUntil: JSONSchema = {
   type: 'object',
   properties: {
-    stop_on_color: { type: 'string', enum: ['white', 'blue'] },
-    max_cm: { type: 'number', minimum: 1, maximum: 300 },
-    stop_below_cm: { type: 'number', minimum: 3, maximum: 100 },
+    stopp_farbe: { type: 'string', enum: ['white', 'blue'] },
+    hoechstens_cm: { type: 'number', minimum: 1, maximum: 300 },
+    stopp_wand_cm: { type: 'number', minimum: 3, maximum: 100 },
     robot: { type: 'string', enum: ['rot', 'blau'] },
   },
-  required: ['max_cm', 'robot'],
+  required: ['hoechstens_cm', 'robot'],
 }
 
 describe('fieldsOf', () => {
   it('builds one field per argument, required first, without robot', () => {
     const f = fieldsOf(driveUntil)
-    expect(f.map((x) => x.name)).toEqual(['max_cm', 'stop_on_color', 'stop_below_cm'])
+    expect(f.map((x) => x.name)).toEqual(['hoechstens_cm', 'stopp_farbe', 'stopp_wand_cm'])
     expect(f[0]).toMatchObject({ kind: 'number', required: true, min: 1, max: 300 })
     expect(f[1]).toMatchObject({ kind: 'enum', required: false, options: ['white', 'blue'] })
   })
@@ -32,31 +32,31 @@ describe('fieldsOf', () => {
   })
   it('follows the order of the signature, not the alphabet of the schema', () => {
     const scan: JSONSchema = {
-      properties: { face: { type: 'string', enum: ['best', 'start'] }, from_deg: { type: 'number' }, step_deg: { type: 'number' }, to_deg: { type: 'number' } },
+      properties: { ausrichten: { type: 'string', enum: ['freieste', 'start'] }, von_grad: { type: 'number' }, schritt_grad: { type: 'number' }, bis_grad: { type: 'number' } },
     }
-    expect(fieldsOf(scan, 'from_deg?, to_deg?, step_deg?, face?').map((x) => x.name)).toEqual(['from_deg', 'to_deg', 'step_deg', 'face'])
-    expect(fieldsOf(driveUntil, 'max_cm, stop_below_cm?, stop_on_color?').map((x) => x.name)).toEqual(['max_cm', 'stop_below_cm', 'stop_on_color'])
+    expect(fieldsOf(scan, 'von_grad?, bis_grad?, schritt_grad?, ausrichten?').map((x) => x.name)).toEqual(['von_grad', 'bis_grad', 'schritt_grad', 'ausrichten'])
+    expect(fieldsOf(driveUntil, 'hoechstens_cm, stopp_wand_cm?, stopp_farbe?').map((x) => x.name)).toEqual(['hoechstens_cm', 'stopp_wand_cm', 'stopp_farbe'])
   })
 })
 
 describe('missingRequired', () => {
   it('names the first empty required field like the server', () => {
     const f = fieldsOf(driveUntil)
-    expect(missingRequired(f, {})).toBe('Es fehlt das Argument "max_cm".')
-    expect(missingRequired(f, { max_cm: ' 50 ' })).toBeNull()
+    expect(missingRequired(f, {})).toBe('Es fehlt das Argument "hoechstens_cm".')
+    expect(missingRequired(f, { hoechstens_cm: ' 50 ' })).toBeNull()
   })
 })
 
 describe('argsOf', () => {
   const f = fieldsOf(driveUntil)
   it('types the values and leaves out empty optional fields', () => {
-    expect(argsOf(f, { max_cm: '100', stop_below_cm: '', stop_on_color: 'blue' })).toEqual({ max_cm: 100, stop_on_color: 'blue' })
+    expect(argsOf(f, { hoechstens_cm: '100', stopp_wand_cm: '', stopp_farbe: 'blue' })).toEqual({ hoechstens_cm: 100, stopp_farbe: 'blue' })
   })
   it('reads a decimal comma and adds the picked robot', () => {
-    expect(argsOf(f, { max_cm: '12,5' }, 'blau')).toEqual({ max_cm: 12.5, robot: 'blau' })
+    expect(argsOf(f, { hoechstens_cm: '12,5' }, 'blau')).toEqual({ hoechstens_cm: 12.5, robot: 'blau' })
   })
   it('sends a wrong number as text, so the server explains it', () => {
-    expect(argsOf(f, { max_cm: 'weit' })).toEqual({ max_cm: 'weit' })
+    expect(argsOf(f, { hoechstens_cm: 'weit' })).toEqual({ hoechstens_cm: 'weit' })
   })
   it('turns booleans into true and false', () => {
     const b = fieldsOf({ properties: { stop_at_crossing: { type: 'boolean' } } })
@@ -86,7 +86,7 @@ describe('floorSegments', () => {
       { from: 20, to: 42, pattern: 'wwww' },
     ])
   })
-  it('uses degrees for a turn and ignores what is not a trace', () => {
+  it('uses grad for a turn and ignores what is not a trace', () => {
     expect(floorSegments([[0, 'wwww']], traceEnd({ turned_deg: -90 }))).toEqual([{ from: 0, to: 90, pattern: 'wwww' }])
     expect(floorSegments(undefined)).toEqual([])
     expect(floorSegments([['x', 1]])).toEqual([])

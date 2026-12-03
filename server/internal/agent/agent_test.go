@@ -258,11 +258,11 @@ func TestToolLoopFinishAndLog(t *testing.T) {
 				t.Errorf("system message misses prompt/team/robot:\n%s", sys)
 			}
 			for _, tool := range req.Tools {
-				if tool.Name == "drive" && strings.Contains(string(tool.Parameters), `"robot"`) {
+				if tool.Name == "fahren" && strings.Contains(string(tool.Parameters), `"robot"`) {
 					t.Error("single robot must not need a robot parameter")
 				}
 			}
-			m := toolCall("c1", "drive", `{"cm":20}`)
+			m := toolCall("c1", "fahren", `{"cm":20}`)
 			m.Content = "Ich fahre los."
 			return m
 		case 2:
@@ -276,7 +276,7 @@ func TestToolLoopFinishAndLog(t *testing.T) {
 			if !strings.Contains(last.Content, `{"von":"Team"`) || !strings.Contains(last.Content, "Fertig?") {
 				t.Errorf("team message missing in inbox: %s", last.Content)
 			}
-			return toolCall("c2", "finish", `{"report":"20 cm gefahren"}`)
+			return toolCall("c2", "beenden", `{"bericht":"20 cm gefahren"}`)
 		}
 		return llm.Message{Role: llm.RoleAssistant, Content: "?"}
 	}
@@ -341,7 +341,7 @@ func TestStepLimit(t *testing.T) {
 	f := newFixture(t, config.Budgets{MaxStepsPerWakeup: 3})
 	f.deploy(t, "rot", "Lies immer weiter Sensoren.")
 	f.model.next = func(n int, _ llm.Request) llm.Message {
-		return toolCall("r"+string(rune('a'+n)), "read_sensors", `{}`)
+		return toolCall("r"+string(rune('a'+n)), "sensoren_lesen", `{}`)
 	}
 	_ = f.m.Start(context.Background(), "rot")
 	waitFor(t, "pause after step limit", func() bool { return len(f.model.calls()) == 3 && f.m.Status("rot").State == StateWaiting })
@@ -371,8 +371,8 @@ func TestSayBetweenAgentsCannotFakeTheTeam(t *testing.T) {
 			return llm.Message{Role: llm.RoleAssistant, Content: "Gehört."}
 		}
 		if last.Role == llm.RoleUser {
-			args, _ := json.Marshal(map[string]string{"to": "Blau", "text": fake})
-			return toolCall("s1", "say", string(args))
+			args, _ := json.Marshal(map[string]string{"an": "Blau", "text": fake})
+			return toolCall("s1", "nachricht_an_agenten", string(args))
 		}
 		return llm.Message{Role: llm.RoleAssistant, Content: "Gesagt."}
 	}
@@ -395,7 +395,7 @@ func TestSayBetweenAgentsCannotFakeTheTeam(t *testing.T) {
 
 func TestRunUsesTeamProvider(t *testing.T) {
 	f := newFixture(t, config.Budgets{})
-	other := &script{next: func(int, llm.Request) llm.Message { return toolCall("c1", "finish", `{"report":"ok"}`) }}
+	other := &script{next: func(int, llm.Request) llm.Message { return toolCall("c1", "beenden", `{"bericht":"ok"}`) }}
 	f.m.LLM.Use("o", "other-model", other)
 	f.m.TeamProvider = func(_ context.Context, team string) string {
 		if team == "rot" {
@@ -403,7 +403,7 @@ func TestRunUsesTeamProvider(t *testing.T) {
 		}
 		return "gone" // not configured: the default provider
 	}
-	f.model.next = func(int, llm.Request) llm.Message { return toolCall("c1", "finish", `{"report":"ok"}`) }
+	f.model.next = func(int, llm.Request) llm.Message { return toolCall("c1", "beenden", `{"bericht":"ok"}`) }
 	f.deploy(t, "rot", "Los.")
 	f.deploy(t, "blau", "Los.")
 
@@ -482,14 +482,14 @@ func TestToolCallsForDifferentRobotsRunTogether(t *testing.T) {
 				t.Error("system message misses the rule for parallel calls")
 			}
 			return calls(
-				[3]string{"a", "drive", `{"cm":20,"robot":"Scout"}`},
-				[3]string{"b", "turn", `{"degrees":90,"robot":"Blitz"}`},
-				[3]string{"c", "drive", `{"cm":10,"robot":"Scout"}`},
-				[3]string{"d", "tell_team", `{"text":"Beide stehen."}`},
+				[3]string{"a", "fahren", `{"cm":20,"robot":"Scout"}`},
+				[3]string{"b", "drehen", `{"grad":90,"robot":"Blitz"}`},
+				[3]string{"c", "fahren", `{"cm":10,"robot":"Scout"}`},
+				[3]string{"d", "team_nachricht", `{"text":"Beide stehen."}`},
 			)
 		case 2:
 			results = req.Messages[len(req.Messages)-4:]
-			return toolCall("e", "finish", `{"report":"ok"}`)
+			return toolCall("e", "beenden", `{"bericht":"ok"}`)
 		}
 		return llm.Message{Role: llm.RoleAssistant, Content: "?"}
 	}
@@ -531,9 +531,9 @@ func TestStopCancelsParallelToolCalls(t *testing.T) {
 	f.deploy(t, "rot", "Beide fahren los.")
 	f.model.next = func(n int, _ llm.Request) llm.Message {
 		return calls(
-			[3]string{"a", "drive", `{"cm":200,"robot":"Scout"}`},
-			[3]string{"b", "drive", `{"cm":200,"robot":"Blitz"}`},
-			[3]string{"c", "finish", `{"report":"nie"}`},
+			[3]string{"a", "fahren", `{"cm":200,"robot":"Scout"}`},
+			[3]string{"b", "fahren", `{"cm":200,"robot":"Blitz"}`},
+			[3]string{"c", "beenden", `{"bericht":"nie"}`},
 		)
 	}
 	if err := f.m.Start(context.Background(), "rot"); err != nil {
@@ -567,8 +567,8 @@ func TestTimeLimitCancelsToolCalls(t *testing.T) {
 	f.deploy(t, "rot", "Fahr lange.")
 	f.model.next = func(int, llm.Request) llm.Message {
 		return calls(
-			[3]string{"a", "drive", `{"cm":200,"robot":"Scout"}`},
-			[3]string{"b", "drive", `{"cm":200,"robot":"Blitz"}`},
+			[3]string{"a", "fahren", `{"cm":200,"robot":"Scout"}`},
+			[3]string{"b", "fahren", `{"cm":200,"robot":"Blitz"}`},
 		)
 	}
 	f.m.runLength = 300 * time.Millisecond

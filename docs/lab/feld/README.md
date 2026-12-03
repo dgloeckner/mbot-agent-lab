@@ -70,4 +70,4 @@ Am Rand fehlt eine Seite der Querlinie: Dort meldet die Spur z. B. `kkkw` statt 
 Ein Beispiel für Stufe 2 steht in [`../aufgaben/de/linienfeld.md`](../aufgaben/de/linienfeld.md).
 
 Hinweis: Linie folgen, Kreuzungen erkennen und `find_line` kommen erst mit den nächsten Schritten
-(G4 bis G6). Bis dahin fährt der Agent mit `drive` und `turn` von Kreuzung zu Kreuzung.
+(G4 bis G6). Bis dahin fährt der Agent mit `fahren` und `drehen` von Kreuzung zu Kreuzung.

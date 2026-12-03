@@ -213,7 +213,7 @@ type programCaller struct {
 
 // hardEnd reports whether a step's end always aborts the team tool: the
 // robot is offline, did not answer, was reassigned, or the run was stopped.
-// A timeout that is the tool's normal end (wait_for) is not hard.
+// A timeout that is the tool's normal end (warten_auf) is not hard.
 func hardEnd(reason string, normal bool, ctxErr error) bool {
 	switch {
 	case ctxErr != nil:

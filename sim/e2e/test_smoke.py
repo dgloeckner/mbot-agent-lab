@@ -43,8 +43,8 @@ TOTAL_TIMEOUT = 60  # seconds for the whole chain
 POSE = re.compile(r"^\[(\S+)\] x=(-?[\d.]+) y=(-?[\d.]+) heading=(-?\d+)")
 
 # Skills that send a cmd to the robot and wait for its result.
-ROBOT_TOOLS = {"drive_until", "turn", "turn_until_clear", "drive", "stop"}
-MOTION_TOOLS = ROBOT_TOOLS - {"stop"}
+ROBOT_TOOLS = {"fahren_bis", "drehen", "drehen_bis_frei", "fahren", "anhalten"}
+MOTION_TOOLS = ROBOT_TOOLS - {"anhalten"}
 
 
 def free_port():
@@ -344,7 +344,7 @@ class SmokeTest(LabCase):
         answer = self.wait_for(lambda: self.log_entries(lambda e: conversation(e) and e.get("source") == "agent" and e.get("kind") == "text"),
                                "the agent's answer in the conversation")
         tools = [(e.get("data") or {}).get("name") for e in self.log_entries(lambda e: conversation(e) and e.get("kind") == "tool")]
-        self.assertTrue(set(tools) <= {"read_sensors", "remember"}, tools)
+        self.assertTrue(set(tools) <= {"sensoren_lesen", "merken"}, tools)
         self.assertFalse(self.log_entries(lambda e: e.get("kind") == "run_start" and e.get("data", {}).get("run") != status.get("run_id")),
                          "the conversation started a run")
         print("e2e: conversation answer %r after %s" % (answer[0].get("text"), tools), file=sys.stderr)
@@ -362,7 +362,7 @@ class SmokeTest(LabCase):
         self.follow_team_log(team["token"])
         self.wait_for(lambda: any(r["online"] for r in self.team_request(team, "GET", "/api/session")["robots"]), "robot assigned")
 
-        res = self.team_request(team, "POST", "/tools/drive", {"cm": 20})
+        res = self.team_request(team, "POST", "/tools/fahren", {"cm": 20})
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["reason"], "done", res)
         self.assertGreater(res["driven_cm"], 15, res)
@@ -374,7 +374,7 @@ class SmokeTest(LabCase):
 
         self.team_request(team, "POST", "/prompt", {"text": "Warte."}, expect=(201,))
         self.team_request(team, "POST", "/start", expect=(202,))
-        refused = self.team_request(team, "POST", "/tools/drive", {"cm": 20}, expect=(409,))
+        refused = self.team_request(team, "POST", "/tools/fahren", {"cm": 20}, expect=(409,))
         self.assertEqual(refused["error"], "Erst anhalten: Euer Agent fährt gerade.")
         self.team_request(team, "POST", "/stop")
         for line in self.server_log.read_text(encoding="utf-8").splitlines():
@@ -441,8 +441,8 @@ class SmokeTest(LabCase):
         self.wait_for(lambda: self.log_entries(lambda e: e.get("kind") == "run_end"), "the end of the run")
         calls = {(e.get("data") or {}).get("name"): (e.get("data") or {}).get("result") for e in
                  self.log_entries(lambda e: e.get("kind") == "tool" and e.get("source") == "agent" and not (e.get("data") or {}).get("program"))}
-        print("e2e: restricted task: drive_until -> %s; quadrat -> %s" % (calls.get("drive_until"), calls.get("quadrat")), file=sys.stderr)
-        self.assertIn("gibt es nicht", calls["drive_until"]["error"])
+        print("e2e: restricted task: fahren_bis -> %s; quadrat -> %s" % (calls.get("fahren_bis"), calls.get("quadrat")), file=sys.stderr)
+        self.assertIn("gibt es nicht", calls["fahren_bis"]["error"])
         self.assertEqual(calls["quadrat"]["end"], "done")
 
         # The control room scores the finished run: the lab lead confirms it

@@ -637,7 +637,7 @@ class ArcSkill(TurnSkill):
 
 
 MOTION_SKILLS = ("drive", "turn", "drive_until", "turn_until_clear", "scan", "follow_line_until",
-                 "retrace_path", "drive_arc", "gesture")
+                 "retrace_path", "drive_arc")
 
 
 def make_motion_skill(name, args, log=None):
@@ -661,5 +661,4 @@ def make_motion_skill(name, args, log=None):
         return RetraceSkill(log)
     if name == "drive_arc":
         return ArcSkill(args, log)
-    # TODO: gesture
     raise NotImplementedError(name)

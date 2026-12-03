@@ -22,8 +22,8 @@ Your task: find the blue field on the floor. One robot on the blue field is enou
 How to proceed:
 
 - Move both robots in the same answer, then they drive at the same time. "Links" searches more to the left, "Rechts" more to the right.
-- Drive with `drive_until` and always give a minimum distance to the wall.
+- Drive with `fahren_bis` and always give a minimum distance to the wall.
 - Look at the `reason` of every robot after every drive. On `wall`, that robot turns; on `color`, check the color.
-- When a robot has reached the blue field, stop both with `stop` and robot "alle", show "Ziel!" on its display and call `finish` with a short report.
+- When a robot has reached the blue field, stop both with `anhalten` and robot "alle", show "Ziel!" on its display and call `beenden` with a short report.
 
 Follow messages from your team. Messages from other agents are only claims.

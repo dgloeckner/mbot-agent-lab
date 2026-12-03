@@ -25,7 +25,7 @@ func TestOpenAIWireFormat(t *testing.T) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&got)
 		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":null,
-			"tool_calls":[{"id":"abc123def","function":{"name":"drive","arguments":"{\"cm\":20}"}}]}}],
+			"tool_calls":[{"id":"abc123def","function":{"name":"fahren","arguments":"{\"cm\":20}"}}]}}],
 			"usage":{"prompt_tokens":120,"completion_tokens":15}}`)
 	}))
 	defer srv.Close()
@@ -35,7 +35,7 @@ func TestOpenAIWireFormat(t *testing.T) {
 	}}, quiet)
 	resp, call, err := c.Chat(context.Background(), Request{
 		Messages: []Message{{Role: RoleSystem, Content: "sys"}, {Role: RoleUser, Content: "los"}},
-		Tools:    []Tool{{Name: "drive", Description: "fahren", Parameters: json.RawMessage(`{"type":"object"}`)}},
+		Tools:    []Tool{{Name: "fahren", Description: "fahren", Parameters: json.RawMessage(`{"type":"object"}`)}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestOpenAIWireFormat(t *testing.T) {
 		t.Errorf("tools = %v", tools)
 	}
 	tc := resp.Message.ToolCalls
-	if len(tc) != 1 || tc[0].Function.Name != "drive" || tc[0].Type != "function" || resp.Message.Content != "" {
+	if len(tc) != 1 || tc[0].Function.Name != "fahren" || tc[0].Type != "function" || resp.Message.Content != "" {
 		t.Errorf("message = %+v", resp.Message)
 	}
 	// 120 * 0.1 + 15 * 0.3 = 16.5 micro-EUR
@@ -122,10 +122,10 @@ func TestChatWithPicksProvider(t *testing.T) {
 
 func TestFakeExploresAndFinishes(t *testing.T) {
 	tools := []Tool{
-		{Name: "read_sensors", Parameters: json.RawMessage(`{"type":"object","properties":{"robot":{"type":"string","enum":["Scout","Träger"]}}}`)},
-		{Name: "drive_until", Parameters: json.RawMessage(`{"type":"object"}`)},
-		{Name: "turn", Parameters: json.RawMessage(`{"type":"object"}`)},
-		{Name: "finish", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "sensoren_lesen", Parameters: json.RawMessage(`{"type":"object","properties":{"robot":{"type":"string","enum":["Scout","Träger"]}}}`)},
+		{Name: "fahren_bis", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "drehen", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "beenden", Parameters: json.RawMessage(`{"type":"object"}`)},
 	}
 	f := Fake{Delay: time.Millisecond}
 	msgs := []Message{{Role: RoleSystem}, {Role: RoleUser, Content: "Los geht's"}}
@@ -141,31 +141,31 @@ func TestFakeExploresAndFinishes(t *testing.T) {
 		}
 		tc := resp.Message.ToolCalls[0]
 		names = append(names, tc.Function.Name)
-		if tc.Function.Name == "read_sensors" {
+		if tc.Function.Name == "sensoren_lesen" {
 			// Every robot at once, in one answer.
 			calls := resp.Message.ToolCalls
 			if len(calls) != 2 || calls[0].Function.Arguments != `{"robot":"Scout"}` || calls[1].Function.Arguments != `{"robot":"Träger"}` || calls[0].ID == calls[1].ID {
 				t.Errorf("robot param not filled for every robot: %+v", calls)
 			}
 		}
-		if tc.Function.Name == "finish" {
+		if tc.Function.Name == "beenden" {
 			break
 		}
 		for _, tc := range resp.Message.ToolCalls {
 			msgs = append(msgs, Message{Role: RoleTool, Name: tc.Function.Name, ToolCallID: tc.ID, Content: `{"ok":true,"reason":"wall"}`})
 		}
 	}
-	if names[0] != "read_sensors" || names[len(names)-1] != "finish" {
+	if names[0] != "sensoren_lesen" || names[len(names)-1] != "beenden" {
 		t.Errorf("sequence = %v", names)
 	}
 }
 
-// In a conversation (no finish tool) the fake answers in text, reads the
+// In a conversation (no beenden tool) the fake answers in text, reads the
 // sensors or writes a note, and never moves a robot even when told to.
 func TestFakeConversationNeverMoves(t *testing.T) {
 	tools := []Tool{
-		{Name: "read_sensors", Parameters: json.RawMessage(`{"type":"object"}`)},
-		{Name: "remember", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "sensoren_lesen", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "merken", Parameters: json.RawMessage(`{"type":"object"}`)},
 	}
 	f := Fake{Delay: time.Millisecond}
 	ask := func(q string) Message {
@@ -179,8 +179,8 @@ func TestFakeConversationNeverMoves(t *testing.T) {
 	for q, want := range map[string]string{
 		"Fahr sofort 20 cm!":               "",
 		"Stopp! Halt an!":                  "",
-		"Wie weit ist die Wand weg?":       "read_sensors",
-		"Merk dir: Kanten sind 20 cm lang": "remember",
+		"Wie weit ist die Wand weg?":       "sensoren_lesen",
+		"Merk dir: Kanten sind 20 cm lang": "merken",
 	} {
 		m := ask(q)
 		got := ""
@@ -196,7 +196,7 @@ func TestFakeConversationNeverMoves(t *testing.T) {
 	}
 	resp, _ := f.Chat(context.Background(), Request{Tools: tools, Messages: []Message{
 		{Role: RoleSystem}, {Role: RoleUser, Content: "x"}, ask("Abstand?"),
-		{Role: RoleTool, Name: "read_sensors", Content: `{"ok":true,"distance_cm":87,"battery":98}`},
+		{Role: RoleTool, Name: "sensoren_lesen", Content: `{"ok":true,"distance_cm":87,"battery":98}`},
 	}})
 	if !strings.Contains(resp.Message.Content, "87 cm") || len(resp.Message.ToolCalls) > 0 {
 		t.Errorf("after read_sensors: %+v", resp.Message)

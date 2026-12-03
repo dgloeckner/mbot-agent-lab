@@ -49,7 +49,7 @@ type run struct {
 	lastMsgID     int64
 	tokensIn      int
 	tokensOut     int
-	finished      atomic.Bool // set by the finish tool, which may run beside others
+	finished      atomic.Bool // set by the beenden tool, which may run beside others
 	report        string
 	limitReached  string // time_limit or token_limit when a budget ended the run
 }
@@ -252,7 +252,7 @@ func (a *actor) startRun(ctx context.Context) (*run, error) {
 	a.updateStatus(func(s *Status) {
 		*s = Status{State: StateWaiting, Running: true, RunID: id, Task: task.Task, Provider: provider, Model: model, StartedAt: now}
 	})
-	// Each run starts a new way: retrace_path must not drive back through
+	// Each run starts a new way: rueckweg must not drive back through
 	// earlier runs. Robots that are offline keep their log until they get
 	// a new team or a later run starts.
 	for _, rb := range a.m.Robots.TeamRobots(a.team) {
@@ -400,7 +400,7 @@ func (a *actor) drainTalk() []Message {
 // runTools runs the tool calls of one model response. Calls for different
 // robots run at the same time, so several robots can move at once. A call
 // waits for every earlier call that acts on one of its robots; a call that
-// acts on no robot (finish, wait_for, say, ...) waits for all earlier calls
+// acts on no robot (beenden, warten_auf, nachricht_an_agenten, ...) waits for all earlier calls
 // and holds up all later ones. Each call is logged when it ends; the history
 // and the store get the results in call order, as the model sent them.
 func (a *actor) runTools(ctx context.Context, r *run, env *tools.Env, calls []llm.ToolCall, teamTools map[string]teamTool, defs []llm.Tool) {

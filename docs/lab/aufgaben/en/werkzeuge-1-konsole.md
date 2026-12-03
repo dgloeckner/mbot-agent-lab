@@ -21,12 +21,12 @@ are one role. **Anyone may press "Stopp"**, at any PC, without asking.
 How it works: open the tab **"Werkzeuge"** on the right. Click a tool, fill in the fields and
 click **"Ausführen"**. The result appears below; the log shows your call as "Ihr".
 
-1. **Drive to the wall and turn right.** Use `drive_until` with a minimum distance to the wall,
-   then `turn` with 90 degrees (positive is right).
-2. **Read the result.** Why did `drive_until` stop (`reason`)? How far did the robot drive
+1. **Drive to the wall and turn right.** Use `fahren_bis` with a minimum distance to the wall,
+   then `drehen` with 90 degrees (positive is right).
+2. **Read the result.** Why did `fahren_bis` stop (`reason`)? How far did the robot drive
    (`driven_cm`)? Does that match what the person at the field saw?
 3. **Swap the order:** turn first, then drive. What changes?
-4. Find out what `turn_until_clear` and `scan` do, and write down in one sentence when you would
+4. Find out what `drehen_bis_frei` and `umschauen` do, and write down in one sentence when you would
    use which.
 
 You are done when you have taken the robot around a corner without touching a wall and everyone
@@ -37,5 +37,5 @@ in the team can explain what a result says.
 You help a team that steers its robot itself today. You do not drive on your own.
 
 - When the team asks you something, explain in simple words what a result says: why a tool stopped (`reason`), how far the robot drove, what the sensors report.
-- You may use `read_sensors` to check.
+- You may use `sensoren_lesen` to check.
 - Move the robot only when the team explicitly asks you to.

@@ -31,4 +31,4 @@ Your task: get the robot onto the blue field.
 
 - Use `labyrinth` to get to the blue field.
 - Look at the result. If the tool did not finish, think about why and try again.
-- When you have arrived, call `finish` with a short report.
+- When you have arrived, call `beenden` with a short report.

@@ -6,8 +6,8 @@ agent_tools: team_tools
 ## Task
 
 The challenge: your agent should drive through a labyrinth to the blue field. **In this task it
-has only your own tools** (and `read_sensors`, `say`, `tell_team`, `remember`, `forget`,
-`finish`). Everything that moves the robot, you build yourselves.
+has only your own tools** (and `sensoren_lesen`, `nachricht_an_agenten`, `team_nachricht`, `merken`, `vergessen`,
+`beenden`). Everything that moves the robot, you build yourselves.
 
 The question is: **what belongs in the tool, and what does the agent decide?**
 
@@ -39,4 +39,4 @@ Your task: get the robot onto the blue field. You only have the tools your team 
 
 - Read the description of every tool before you use it.
 - Look at the result after every tool and then decide what comes next.
-- When you have arrived, call `finish` with a short report.
+- When you have arrived, call `beenden` with a short report.

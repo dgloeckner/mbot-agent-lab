@@ -109,11 +109,9 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
 | `calibrate_colors` | `cm?` (38) | `refs`: per probe six `[r, g, b]` for white, black, red, yellow, green, blue; `driven_cm` |
 | `retrace_path` | none | `segments`, `driven_cm` (straight drives only, not turns), `distance_cm` (see [Trip log](#trip-log)) |
 | `stop` | none | none |
-| `set_leds` | `color` or `pattern` | none |
+| `set_leds` | `color` | none |
 | `show_text` | `text` | none |
 | `play_sound` | `name` | none |
-| `play_melody` | `notes`: list of `[frequency_hz, duration_ms]` | none |
-| `gesture` | `kind`: `nod`, `shake`, `spin` | none |
 | `identify` | none | none |
 | `clear_log` | none | none |
 

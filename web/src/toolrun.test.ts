@@ -10,10 +10,10 @@ describe('reduceRun', () => {
     expect(v.running).toBe(true)
     v = reduceRun(v, ev({ phase: 'before', block: 'q_drive', round: 1 }))
     expect(v.marked).toBe('q_drive')
-    v = reduceRun(v, ev({ phase: 'after', block: 'q_drive', kind: 'call', tool: 'drive', args: { cm: 30 }, result: { ok: true, reason: 'done', driven_cm: 30 }, round: 1 }))
+    v = reduceRun(v, ev({ phase: 'after', block: 'q_drive', kind: 'call', tool: 'fahren', args: { cm: 30 }, result: { ok: true, reason: 'done', driven_cm: 30 }, round: 1 }))
     v = reduceRun(v, ev({ phase: 'before', block: 'q_turn', round: 1 }))
     v = reduceRun(v, ev({ phase: 'before', block: 'q_drive', round: 2 }))
-    expect(v.lines.map((l) => l.kind + ':' + l.text)).toEqual(['round:Runde 1', 'step:drive(cm: 30) → fertig, 30 cm gefahren', 'round:Runde 2'])
+    expect(v.lines.map((l) => l.kind + ':' + l.text)).toEqual(['round:Runde 1', 'step:fahren(cm: 30) → fertig, 30 cm gefahren', 'round:Runde 2'])
     v = reduceRun(v, ev({ phase: 'end', result: { ok: true, end: 'done', steps: 8, runtime_s: 15.9 } }))
     expect(v.running).toBe(false)
     expect(v.marked).toBeNull()
@@ -24,7 +24,7 @@ describe('reduceRun', () => {
     v = reduceRun(v, ev({ phase: 'wait', block: 'l_drive' }))
     expect(v).toMatchObject({ waiting: true, marked: 'l_drive', singleStep: true })
     expect(reduceRun(v, ev({ run: 'old', phase: 'before', block: 'x' }))).toBe(v)
-    v = reduceRun(v, ev({ phase: 'end', result: { ok: false, end: 'aborted', steps: 1, runtime_s: 2, block: 'l_drive', error: 'drive_until endete unerwartet mit obstacle.' } }))
+    v = reduceRun(v, ev({ phase: 'end', result: { ok: false, end: 'aborted', steps: 1, runtime_s: 2, block: 'l_drive', error: 'fahren_bis endete unerwartet mit obstacle.' } }))
     expect(v.marked).toBe('l_drive')
     expect(v.lines.at(-1)?.failed).toBe(true)
   })
@@ -94,12 +94,12 @@ describe('team tool helpers', () => {
 
 describe('currentBlockly', () => {
   it('renames the stop color "any" to "not_white" wherever a block carries it', () => {
-    const field = (v: string) => ({ type: 'tool_drive_until', id: 'u', fields: { max_cm: 50, stop_on_color: v } })
+    const field = (v: string) => ({ type: 'tool_fahren_bis', id: 'u', fields: { hoechstens_cm: 50, stopp_farbe: v } })
     const old = { blocks: { blocks: [{ type: 'lab_tool', inputs: { BODY: { block: { ...field('any'), next: { block: field('blue') } } } } }] } }
     const now = currentBlockly(old)
-    expect(now.blocks.blocks[0].inputs.BODY.block.fields.stop_on_color).toBe('not_white')
-    expect(now.blocks.blocks[0].inputs.BODY.block.next.block.fields.stop_on_color).toBe('blue')
-    expect(old.blocks.blocks[0].inputs.BODY.block.fields.stop_on_color).toBe('any')
+    expect(now.blocks.blocks[0].inputs.BODY.block.fields.stopp_farbe).toBe('not_white')
+    expect(now.blocks.blocks[0].inputs.BODY.block.next.block.fields.stopp_farbe).toBe('blue')
+    expect(old.blocks.blocks[0].inputs.BODY.block.fields.stopp_farbe).toBe('any')
   })
   it('leaves a missing workspace and other "any" texts alone', () => {
     expect(currentBlockly(undefined)).toBeNull()

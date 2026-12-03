@@ -10,12 +10,12 @@
           "y": 20,
           "next": {
             "block": {
-              "type": "tool_drive_until",
+              "type": "tool_fahren_bis",
               "id": "f_drive",
               "fields": {
-                "max_cm": 50,
-                "stop_below_cm": 15,
-                "stop_on_color": "blue"
+                "hoechstens_cm": 50,
+                "stopp_wand_cm": 15,
+                "stopp_farbe": "blue"
               },
               "next": {
                 "block": {
@@ -39,11 +39,11 @@
       {
         "id": "f_drive",
         "type": "call",
-        "tool": "drive_until",
+        "tool": "fahren_bis",
         "args": {
-          "max_cm": 50,
-          "stop_below_cm": 15,
-          "stop_on_color": "blue"
+          "hoechstens_cm": 50,
+          "stopp_wand_cm": 15,
+          "stopp_farbe": "blue"
         }
       },
       {

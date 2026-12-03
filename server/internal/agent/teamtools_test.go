@@ -12,7 +12,7 @@ import (
 	"github.com/dgloeckner/mbot-agent-lab/server/internal/store"
 )
 
-const squareTree = `{"name":"quadrat","description":"Fährt ein Quadrat.","body":[{"id":"r","type":"repeat","times":2,"body":[{"id":"d","type":"call","tool":"drive","args":{"cm":10}},{"id":"t","type":"call","tool":"turn","args":{"degrees":90}}]}]}`
+const squareTree = `{"name":"quadrat","description":"Fährt ein Quadrat.","body":[{"id":"r","type":"repeat","times":2,"body":[{"id":"d","type":"call","tool":"fahren","args":{"cm":10}},{"id":"t","type":"call","tool":"drehen","args":{"grad":90}}]}]}`
 
 func saveTool(t *testing.T, st *store.Store, team, id, name, desc, tree string, valid bool) {
 	t.Helper()
@@ -56,7 +56,7 @@ func TestDeployedTeamToolsAreAgentTools(t *testing.T) {
 		if n == 1 {
 			return toolCall("c1", "quadrat", `{}`)
 		}
-		return toolCall("c2", "finish", `{"report":"fertig"}`)
+		return toolCall("c2", "beenden", `{"bericht":"fertig"}`)
 	}
 	if err := f.m.Start(context.Background(), "rot"); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestDeployedTeamToolsAreAgentTools(t *testing.T) {
 func TestTeamToolWithTwoRobotsAndAnAbort(t *testing.T) {
 	f := newFixture(t, config.Budgets{})
 	_ = f.m.Robots.Assign("mbot-2", robots.Owner{TeamID: "rot", TeamName: "Rot", Alias: "Träger"})
-	tree := `{"name":"spur","description":"Fährt und dreht.","body":[{"id":"d","type":"call","tool":"drive","args":{"cm":10}},{"id":"t","type":"call","tool":"drive","args":{"cm":10}}]}`
+	tree := `{"name":"spur","description":"Fährt und dreht.","body":[{"id":"d","type":"call","tool":"fahren","args":{"cm":10}},{"id":"t","type":"call","tool":"fahren","args":{"cm":10}}]}`
 	saveTool(t, f.st, "rot", "p1", "spur", "Fährt und dreht.", tree, true)
 	f.deploy(t, "rot", "Los.")
 	tt, _ := f.m.versionTools(context.Background(), pairOf("rot"))
@@ -139,11 +139,11 @@ func TestTeamToolsOnlyTask(t *testing.T) {
 	f.model.next = func(n int, req llm.Request) llm.Message {
 		switch n {
 		case 1:
-			return toolCall("c1", "drive", `{"cm":20}`)
+			return toolCall("c1", "fahren", `{"cm":20}`)
 		case 2:
 			return toolCall("c2", "quadrat", `{}`)
 		}
-		return toolCall("c3", "finish", `{"report":"fertig"}`)
+		return toolCall("c3", "beenden", `{"bericht":"fertig"}`)
 	}
 	if err := f.m.Start(context.Background(), "rot"); err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestTeamToolsOnlyTask(t *testing.T) {
 	for _, tl := range reqs[0].Tools {
 		names = append(names, tl.Name)
 	}
-	if got := strings.Join(names, ","); got != "read_sensors,say,tell_team,remember,forget,finish,quadrat" {
+	if got := strings.Join(names, ","); got != "sensoren_lesen,nachricht_an_agenten,team_nachricht,merken,vergessen,beenden,quadrat" {
 		t.Errorf("tools = %s", got)
 	}
 	results := map[string]string{}
@@ -163,7 +163,7 @@ func TestTeamToolsOnlyTask(t *testing.T) {
 			results[m.Name] = m.Content
 		}
 	}
-	if !strings.Contains(results["drive"], `gibt es nicht`) || !strings.Contains(results["quadrat"], `"end":"done"`) {
+	if !strings.Contains(results["fahren"], `gibt es nicht`) || !strings.Contains(results["quadrat"], `"end":"done"`) {
 		t.Errorf("results = %v", results)
 	}
 }

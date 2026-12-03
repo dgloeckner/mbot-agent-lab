@@ -5,8 +5,8 @@ import "fmt"
 // Block texts: one line per by-hand tool, the German sentence a team reads
 // in the block editor with its fields (%1, %2, … in order), defaults and
 // units. A new by-hand tool needs one line here and then appears in the
-// editor. Ranges and options come from the tool's schema; names in the
-// block JSON stay English. docs/tools.md, "Block texts".
+// editor. Ranges and options come from the tool's schema; the names in the
+// block JSON are the tool's own argument names. docs/tools.md, "Block texts".
 
 // BlockField is one field of a tool block.
 type BlockField struct {
@@ -47,29 +47,29 @@ var ColorLabels = map[string]string{
 }
 
 var blockTexts = []BlockText{
-	{Tool: "drive", Group: GroupDrive, Text: "fahre %1 cm", Fields: []BlockField{{Arg: "cm", Default: 20.0}}},
-	{Tool: "turn", Group: GroupDrive, Text: "drehe %1 Grad nach %2", Fields: []BlockField{{Arg: "degrees", Default: 90.0}, {Arg: "degrees", Direction: true}}},
-	{Tool: "drive_arc", Group: GroupDrive, Text: "fahre eine Kurve nach %1\nmit Radius %2 cm, %3 Grad weit",
-		Fields: []BlockField{{Arg: "degrees", Direction: true}, {Arg: "radius_cm", Default: 30.0}, {Arg: "degrees", Default: 90.0}}},
-	{Tool: "drive_until", Group: GroupDrive, Text: "fahre geradeaus, höchstens %1 cm,\nbis eine Wand näher als %2 cm ist\noder der Boden %3 ist",
-		Fields: []BlockField{{Arg: "max_cm", Default: 100.0}, {Arg: "stop_below_cm", Default: 15.0}, {Arg: "stop_on_color", Default: "", NoneLabel: "egal", Labels: ColorLabels}}},
-	{Tool: "turn_until_clear", Group: GroupDrive, Text: "drehe nach %1, bis vorne %2 cm frei sind",
-		Fields: []BlockField{{Arg: "direction", Default: "right", Labels: map[string]string{"left": "links", "right": "rechts"}}, {Arg: "min_cm", Default: 40.0}}},
-	{Tool: "follow_line_until", Group: GroupDrive, Text: "folge der Linie bis %1,\nhöchstens %2 cm",
-		Fields: []BlockField{{Arg: "stop_on_color", Default: "", NoneLabel: "zur Kreuzung", Labels: ColorLabels}, {Arg: "max_cm", Default: 100.0}}},
-	{Tool: "retrace_path", Group: GroupDrive, Text: "fahre den Weg zurück zum Anfang"},
-	{Tool: "scan", Group: GroupSense, Text: "schau dich um von %1 bis %2 Grad\nund schau dann %3",
-		Fields: []BlockField{{Arg: "from_deg", Default: -90.0}, {Arg: "to_deg", Default: 90.0},
-			{Arg: "face", Default: "best", Labels: map[string]string{"best": "in die freieste Richtung", "start": "wieder nach vorn"}}}},
-	{Tool: "read_sensors", Group: GroupSense, Text: "lies die Sensoren"},
-	{Tool: "wait_for", Group: GroupSense, Text: "warte auf %1, höchstens %2 Sekunden",
-		Fields: []BlockField{{Arg: "event", Default: "button_a", Labels: map[string]string{
+	{Tool: "fahren", Group: GroupDrive, Text: "fahre %1 cm", Fields: []BlockField{{Arg: "cm", Default: 20.0}}},
+	{Tool: "drehen", Group: GroupDrive, Text: "drehe %1 Grad nach %2", Fields: []BlockField{{Arg: "grad", Default: 90.0}, {Arg: "grad", Direction: true}}},
+	{Tool: "kurve_fahren", Group: GroupDrive, Text: "fahre eine Kurve nach %1\nmit Radius %2 cm, %3 Grad weit",
+		Fields: []BlockField{{Arg: "grad", Direction: true}, {Arg: "radius_cm", Default: 30.0}, {Arg: "grad", Default: 90.0}}},
+	{Tool: "fahren_bis", Group: GroupDrive, Text: "fahre geradeaus, höchstens %1 cm,\nbis eine Wand näher als %2 cm ist\noder der Boden %3 ist",
+		Fields: []BlockField{{Arg: "hoechstens_cm", Default: 100.0}, {Arg: "stopp_wand_cm", Default: 15.0}, {Arg: "stopp_farbe", Default: "", NoneLabel: "egal", Labels: ColorLabels}}},
+	{Tool: "drehen_bis_frei", Group: GroupDrive, Text: "drehe nach %1, bis vorne %2 cm frei sind",
+		Fields: []BlockField{{Arg: "richtung", Default: "rechts"}, {Arg: "min_frei_cm", Default: 40.0}}},
+	{Tool: "linie_folgen_bis", Group: GroupDrive, Text: "folge der Linie bis %1,\nhöchstens %2 cm",
+		Fields: []BlockField{{Arg: "stopp_farbe", Default: "", NoneLabel: "zur Kreuzung", Labels: ColorLabels}, {Arg: "hoechstens_cm", Default: 100.0}}},
+	{Tool: "rueckweg", Group: GroupDrive, Text: "fahre den Weg zurück zum Anfang"},
+	{Tool: "umschauen", Group: GroupSense, Text: "schau dich um von %1 bis %2 Grad\nund schau dann %3",
+		Fields: []BlockField{{Arg: "von_grad", Default: -90.0}, {Arg: "bis_grad", Default: 90.0},
+			{Arg: "ausrichten", Default: "freieste", Labels: map[string]string{"freieste": "in die freieste Richtung", "start": "wieder nach vorn"}}}},
+	{Tool: "sensoren_lesen", Group: GroupSense, Text: "lies die Sensoren"},
+	{Tool: "warten_auf", Group: GroupSense, Text: "warte auf %1, höchstens %2 Sekunden",
+		Fields: []BlockField{{Arg: "ereignis", Default: "button_a", Labels: map[string]string{
 			"obstacle_near": "ein Hindernis", "obstacle_clear": "freien Weg", "color_changed": "eine neue Bodenfarbe", "tilted": "Umkippen",
-			"button_a": "Knopf A", "button_b": "Knopf B", "clap": "Klatschen", "battery_low": "schwachen Akku"}}, {Arg: "timeout_s", Default: 10.0}}},
-	{Tool: "set_leds", Group: GroupDisplay, Text: "Licht %1", Fields: []BlockField{{Arg: "color", Default: "green", Labels: ColorLabels}}},
-	{Tool: "show_text", Group: GroupDisplay, Text: "zeige %1", Fields: []BlockField{{Arg: "text", Default: "Hallo"}}},
-	{Tool: "play_sound", Group: GroupDisplay, Text: "spiele den Ton %1", Fields: []BlockField{{Arg: "name", Default: "hello"}}},
-	{Tool: "identify", Group: GroupDisplay, Text: "blinke und piepe"},
+			"button_a": "Knopf A", "button_b": "Knopf B", "clap": "Klatschen", "battery_low": "schwachen Akku"}}, {Arg: "hoechstens_s", Default: 10.0}}},
+	{Tool: "licht", Group: GroupDisplay, Text: "Licht %1", Fields: []BlockField{{Arg: "farbe", Default: "green", Labels: ColorLabels}}},
+	{Tool: "text_anzeigen", Group: GroupDisplay, Text: "zeige %1", Fields: []BlockField{{Arg: "text", Default: "Hallo"}}},
+	{Tool: "ton_abspielen", Group: GroupDisplay, Text: "spiele den Ton %1", Fields: []BlockField{{Arg: "ton", Default: "hello"}}},
+	{Tool: "blinken", Group: GroupDisplay, Text: "blinke und piepe"},
 }
 
 // FieldSchema is the part of a tool argument's schema a block field needs.
