@@ -16,6 +16,7 @@ class _Wifi:
 
 class _Controller:
     def is_press(self, name):
+        simstate.spend("button")
         return simstate.buttons.get(name, False)
 
 
@@ -91,6 +92,7 @@ def get_mac_address():
 
 
 def get_yaw():
+    simstate.spend("gyro")
     # Like the real CyberPi: counterclockwise positive (the world uses right = positive).
     return -simstate.world.yaw()
 
@@ -100,16 +102,20 @@ def reset_yaw():
 
 
 def get_pitch():
+    simstate.spend("gyro")
     return simstate.world.tilt_reading()[0]
 
 
 def get_roll():
+    simstate.spend("gyro")
     return simstate.world.tilt_reading()[1]
 
 
 def get_battery():
+    simstate.spend("battery")
     return simstate.battery
 
 
 def get_loudness(mode="maximum"):
+    simstate.spend("loudness")
     return simstate.loudness

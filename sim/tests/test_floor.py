@@ -111,6 +111,46 @@ class CalibrationTest(unittest.TestCase):
         self.assertFalse(r["ok"], r)
 
 
+class OneCallRgbTest(unittest.TestCase):
+    """hw_probe_rgb can read a probe with one vendor call (get_color) instead of
+    three. Off until the call is measured on the robot (HW_RGB_ONE_CALL)."""
+
+    def test_get_color_gives_the_same_values_or_falls_back(self):
+        run = SkillRun(spec({"x": 45, "y": 75, "heading": 90}), seed=None)  # ideal sensors
+        import mbuild
+        q = mbuild.quad_rgb_sensor
+        ns = run.ns
+        self.assertFalse(ns["HW_RGB_ONE_CALL"], "switch it on only after the measurement")
+        read = lambda: [ns["hw_probe_rgb"](p) for p in ("L2", "L1", "R1", "R2")]
+        three = read()
+        self.assertEqual(len(set(three)), 2, "white and black under the probes")
+        calls = []
+        get_color = q.get_color
+        q.get_color = lambda ch, index=1: calls.append(ch) or get_color(ch, index)
+        try:
+            self.assertEqual(read(), three)
+            self.assertEqual(calls, [], "off: the three calls")
+            for form in ("str", "int"):  # the return type is not known
+                q.color_as = form
+                ns["hw_rgb_one"][0] = True
+                self.assertEqual(read(), three, form)
+                self.assertTrue(ns["hw_rgb_one"][0])
+            self.assertEqual(len(calls), 8)
+            for broken in (lambda ch, index=1: "red", lambda ch, index=1: None, None):
+                # An unexpected value or a firmware without the call: back to the three calls.
+                if broken:
+                    q.get_color = broken
+                else:
+                    q.has_get_color = False
+                    q.get_color = get_color
+                ns["hw_rgb_one"][0] = True
+                self.assertEqual(read(), three)
+                self.assertFalse(ns["hw_rgb_one"][0])
+        finally:
+            del q.get_color
+            q.color_as, q.has_get_color = "str", True
+
+
 class TraceTest(unittest.TestCase):
     def drive_segment(self, run, a, b):
         x, y = grid.node_xy(*a)

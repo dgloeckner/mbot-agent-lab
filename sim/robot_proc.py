@@ -103,6 +103,8 @@ def main(argv=None):
     p.add_argument("--no-noise", action="store_true", help="ideal sensors instead of realistic noise")
     p.add_argument("--seed", type=int, default=None, help="seed for the sensor noise (default: random)")
     p.add_argument("--delay-ms", type=int, default=0, help="network delay per packet and direction (default 0)")
+    p.add_argument("--call-time", action="store_true",
+                   help="vendor calls take as long as measured on the robot (default: no time)")
     a = p.parse_args(argv)
 
     if a.delay_ms > 0:
@@ -112,6 +114,7 @@ def main(argv=None):
 
     noise = None if a.no_noise else random.Random(a.seed)
     simstate.world = World.load(a.world, a.id, a.start, noise=noise)
+    simstate.call_time = a.call_time
     sys.modules["config"] = make_config(a)
     if a.trace > 0:
         threading.Thread(target=trace, args=(simstate.world, a.trace), daemon=True).start()
