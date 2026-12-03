@@ -166,16 +166,44 @@ func TestDeployAndSession(t *testing.T) {
 
 func TestNotes(t *testing.T) {
 	srv := newTestServer(t)
+	// Every change tells the team's open pages to reload the notes (another PC of the team).
+	_, ch, stop := srv.lab.Hub.Subscribe("rot", 0)
+	defer stop()
+	reloads := func() int {
+		n := 0
+		for {
+			select {
+			case e := <-ch:
+				if e.Signal == live.SignalNotes {
+					n++
+				}
+			case <-time.After(50 * time.Millisecond):
+				return n
+			}
+		}
+	}
 	code, n := do(t, srv, "POST", "/t/tok-rot/notes", `{"text":"Wand links"}`)
 	if code != http.StatusCreated {
 		t.Fatalf("add: %d", code)
+	}
+	if got := reloads(); got != 1 {
+		t.Errorf("add: %d notes signals, want 1", got)
 	}
 	id := strconv.Itoa(int(n["id"].(float64)))
 	if code, _ := do(t, srv, "PUT", "/t/tok-blau/notes/"+id, `{"text":"x"}`); code != http.StatusNotFound {
 		t.Errorf("foreign update: %d", code)
 	}
+	if got := reloads(); got != 0 {
+		t.Errorf("a refused update sent %d notes signals", got)
+	}
+	if code, _ := do(t, srv, "PUT", "/t/tok-rot/notes/"+id, `{"text":"Wand rechts"}`); code != http.StatusNoContent {
+		t.Errorf("update: %d", code)
+	}
 	if code, _ := do(t, srv, "DELETE", "/t/tok-rot/notes/"+id, ""); code != http.StatusNoContent {
 		t.Errorf("delete: %d", code)
+	}
+	if got := reloads(); got != 2 {
+		t.Errorf("update and delete: %d notes signals, want 2", got)
 	}
 }
 

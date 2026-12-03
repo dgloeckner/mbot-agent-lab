@@ -457,6 +457,7 @@ func (s *Server) addNote(w http.ResponseWriter, r *http.Request, team store.Team
 	}
 	s.Lab.Record(r.Context(), store.Event{Kind: store.EventNoteAdded, Actor: store.ActorTeam, Team: tt.Team, Task: tt.Task,
 		Data: map[string]any{"note_id": n.ID, "author": "team"}})
+	s.Hub.Signal(team.ID, live.SignalNotes)
 	writeJSON(w, http.StatusCreated, n)
 }
 
@@ -474,7 +475,7 @@ func (s *Server) updateNote(w http.ResponseWriter, r *http.Request, team store.T
 	if !ok {
 		return
 	}
-	s.noteResult(w, s.Store.UpdateNote(r.Context(), tt, id, text))
+	s.noteResult(w, team, s.Store.UpdateNote(r.Context(), tt, id, text))
 }
 
 func (s *Server) deleteNote(w http.ResponseWriter, r *http.Request, team store.Team) {
@@ -492,16 +493,19 @@ func (s *Server) deleteNote(w http.ResponseWriter, r *http.Request, team store.T
 		s.Lab.Record(r.Context(), store.Event{Kind: store.EventNoteDeleted, Actor: store.ActorTeam, Team: tt.Team, Task: tt.Task,
 			Data: map[string]any{"note_id": id, "author": "team"}})
 	}
-	s.noteResult(w, err)
+	s.noteResult(w, team, err)
 }
 
-func (s *Server) noteResult(w http.ResponseWriter, err error) {
+// noteResult answers a change of a note and, when it worked, tells the team's
+// other pages to reload the notes.
+func (s *Server) noteResult(w http.ResponseWriter, team store.Team, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "Diese Notiz gibt es nicht mehr.")
 	case err != nil:
 		s.serverError(w, err)
 	default:
+		s.Hub.Signal(team.ID, live.SignalNotes)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

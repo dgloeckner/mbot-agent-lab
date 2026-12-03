@@ -214,6 +214,41 @@ func TestCallRobotTools(t *testing.T) {
 	}
 }
 
+// The team page loads the notes once; it reloads them when the agent changes them.
+func TestAgentNotesTellTheTeamPagesToReload(t *testing.T) {
+	r, _, _ := setup(t, map[string]string{"mbot-1": "Scout"})
+	env := &Env{TeamID: "rot", TaskID: "a1"}
+	ctx := context.Background()
+	_, ch, stop := r.Hub.Subscribe("rot", 0)
+	defer stop()
+	reloads := func() int {
+		n := 0
+		for {
+			select {
+			case e := <-ch:
+				if e.Signal == live.SignalNotes {
+					n++
+				}
+			case <-time.After(50 * time.Millisecond):
+				return n
+			}
+		}
+	}
+	got := schemaOf(t, r.Call(ctx, env, "remember", `{"text":"Wand links"}`))
+	if got["ok"] != true || reloads() != 1 {
+		t.Errorf("remember = %v, want one notes signal", got)
+	}
+	if got = schemaOf(t, r.Call(ctx, env, "forget", `{"note_id":999}`)); got["ok"] != false || reloads() != 0 {
+		t.Errorf("forget of an unknown note = %v, want no notes signal", got)
+	}
+	got = schemaOf(t, r.Call(ctx, env, "remember", `{"text":"Tür rechts"}`))
+	id := fmt.Sprintf("%.0f", got["note_id"])
+	_ = reloads()
+	if got = schemaOf(t, r.Call(ctx, env, "forget", `{"note_id":`+id+`}`)); got["ok"] != true || reloads() != 1 {
+		t.Errorf("forget = %v, want one notes signal", got)
+	}
+}
+
 func TestSayThatReachesNobodyExplainsItself(t *testing.T) {
 	r, _, _ := setup(t, map[string]string{"mbot-1": "Scout"})
 	ctx := context.Background()

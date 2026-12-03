@@ -172,7 +172,9 @@ QoS 0 messages get lost. A free robot shows "frei" and stands still.
     keeps them turning and they slip; what rises is the power. Free driving needs
     3.2 + 0.41 × RPM percent. The robot reads one motor per loop iteration, in turns, and ends
     the motion when the mean of both lies above that by more than 4 plus a tenth of it, for
-    0.4 s. Every motor stop starts the check anew.
+    0.4 s. A motor is judged against the highest speed it was told in the last 0.2 to 0.4 s,
+    not against the speed of the moment: while a motion slows down before its target, the
+    wheels and their power follow the command late. Every motor stop starts the check anew.
   - **`nose_up`**, in forward motions only (the ones that end with `obstacle`): the pitch (median of
     the last three readings) rises more than 8° above its level at rest for 0.3 s (off again
     below 4°): the robot climbs what
