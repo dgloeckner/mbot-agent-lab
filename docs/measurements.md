@@ -268,6 +268,7 @@ forward motions only). Lifting the front by 2 cm reads +8°.
 | `SN_PWR_BASE`, `SN_PWR_PER_RPM` | 3.2, 0.41 | free driving, table above |
 | `SN_PWR_OVER`, `SN_PWR_OVER_PART` | 4, 0.1 | held when the mean of both motors exceeds the formula by 4 plus a tenth of it: 4.7 at 10 RPM (held: 6 or more, free: 3 or less), 6 at 40 RPM (held: 11 or more), 8.4 at 100 RPM. The share leaves room for a battery that needs more power for the same speed |
 | `SN_HELD_MS` | 400 ms | twice as long as the extra power of speeding up lasts |
+| `SN_PWR_LAG_MS` | 200 ms | not measured. A motor is judged against the highest speed it was told in the last 200 to 400 ms: slowing down from 80 RPM the command falls by up to 270 RPM per second, and wheels that follow it about 0.1 s late (the run-on, `SK_RUNON_S`) are then about a third faster than told. The simulator assumes that a motor gives what its wheel speed needs; judged against the command of the moment, such a drive would look held for 0.36 to 0.39 s of the 0.4 s |
 | `SN_NOSE_ON_DEG`, `SN_NOSE_OFF_DEG` | 8°, 4° | a climbing robot reaches 21° and more; free forward driving stays below 8° except for the first 200 ms at 80 RPM |
 | `SN_NOSE_MS` | 300 ms | longer than that start lasts |
 | `SN_LEVEL_SMOOTH` | 32 readings | not measured; the level at rest did not move |
@@ -288,6 +289,10 @@ while the motors run.
    load. The check judges the mean of both motors; backwards is assumed to be like forwards.
 5. **False alarms.** A full lap of the field with drives, turns, arcs, scans and line following
    with the real robot script: no result and no `skill_aborted` event with `blocked`.
+6. **Slowing down.** Motor power over time while a drive at 80 RPM slows down to 8 RPM before its
+   target (`M ramtrace`-like trace of command, wheel speed and power): does the power follow the
+   wheel speed, as the simulator assumes, or fall with the command? `SN_PWR_LAG_MS` covers the
+   first case; in the second it only delays the check by up to 0.4 s after a command fell.
 
 ## Display labels
 

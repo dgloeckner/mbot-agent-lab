@@ -185,6 +185,33 @@ class NotBlockedTest(unittest.TestCase):
                 with self.subTest(gain=gain, name=name, **args):
                     self.check(run, name, args, "done")
 
+    def test_slowing_down_leaves_the_power_check_quiet(self):
+        # Before the target the command falls faster than the wheels follow, and
+        # the motors still give what their wheel speed needs. Judged against the
+        # command of the moment, a drive at 80 RPM looked held for 0.36 to 0.39 s
+        # of the 0.4 s that end it with "blocked": one busy moment of the machine
+        # was enough. The time the check counts must stay far from that.
+        for gain in (0.9, 1.0, 1.1):
+            run = SkillRun(world(), seed=5)
+            simstate.world.power_gain = gain
+            sense = run.robot.sense
+            look, state = sense.held, {"since": None, "longest": 0.0}
+
+            def held(now):
+                res = look(now)
+                if sense.held_t is None:
+                    state["since"] = None
+                else:
+                    state["since"] = state["since"] or time.monotonic()
+                    state["longest"] = max(state["longest"], time.monotonic() - state["since"])
+                return res
+            sense.held = held
+            for cm in (60, -40):
+                with self.subTest(gain=gain, cm=cm):
+                    state["longest"] = 0.0
+                    self.check(run, "drive", {"cm": cm, "speed": 80}, "done")
+                    self.assertLess(state["longest"] * 1000, run.ns["SN_HELD_MS"] / 4)
+
     def test_turns_scans_and_arcs(self):
         for seed in SEEDS[:2]:
             run = SkillRun({"walls": box(300, 300), "start": {"x": 150, "y": 150, "heading": 0}}, seed=seed)
@@ -336,6 +363,60 @@ class FilterTest(unittest.TestCase):
             with self.subTest(cmd=cmd, extra=extra):
                 self.stop()
                 self.assertFalse(any(self.held(cmd, extra, 2000)))
+
+    def slow_down(self, gain, lag_ms, stall=None):
+        """A drive at 80 RPM that slows down before its target, as skills.py does it.
+
+        The command follows the way still to go, the wheels follow the command
+        lag_ms late, and a motor needs gain times what its wheel speed needs.
+        stall = (at_ms, for_ms): the loop does not look for a while.
+        Returns held per look, and the longest time the check counted, in ms.
+        """
+        hw = self.ns
+        kp, floor_rpm = hw["SK_DRIVE_KP"], hw["SK_MIN_SPEED"]
+        cm_per_ms = 6 * hw["CM_PER_WHEEL_DEG"] / 1000.0  # per RPM
+        wheel, rest, t = 80.0, 30.0, 0
+        out, since, longest = [], None, 0
+        while rest > 0.2 and t < 5000:
+            dt = self.STEP_MS
+            if stall and stall[0] <= t < stall[0] + self.STEP_MS:
+                dt += stall[1]
+            cmd = max(floor_rpm, min(80.0, rest * kp))
+            for _ in range(dt):  # the world, millisecond by millisecond
+                wheel += (cmd - wheel) / lag_ms
+                rest -= wheel * cm_per_ms
+            t += dt
+            self.now += dt
+            hw["hw_cmd"][0] = hw["hw_cmd"][1] = cmd
+            self.power[0] = self.power[1] = gain * self.free(wheel)
+            out.append(self.sense.held(self.now))
+            since = None if self.sense.held_t is None else (since if since is not None else t)
+            longest = max(longest, 0 if since is None else t - since)
+        return out, longest
+
+    def test_slowing_down_is_not_held(self):
+        # Motors that need a tenth more than the measured ones, wheels that follow
+        # 70 to 160 ms late, the loop of the simulator (25 ms) and of the robot
+        # (about 130 ms), and one busy moment while the robot slows down.
+        ms = self.ns["SN_HELD_MS"]
+        for step in (25, 130):
+            for lag in (70, 115, 160):
+                for stall in (None, (300, 80), (350, 150), (450, 250)):
+                    with self.subTest(step=step, lag=lag, stall=stall):
+                        self.STEP_MS = step
+                        self.stop()
+                        self.held((80, 80), (3.6, 3.6), 1000)  # at speed: a tenth more than free
+                        held, longest = self.slow_down(1.1, lag, stall)
+                        self.assertFalse(any(held), held)
+                        self.assertLess(longest, ms / 2)
+
+    def test_held_while_slowing_down_still_counts(self):
+        # Pushing against something in the last centimetres: flagged, a little later.
+        self.stop()
+        self.held((80, 80), (0, 0), 500)
+        held = self.held((40, 40), (11, 11), 1200)
+        self.assertTrue(held[-1])
+        self.assertLess(held.index(True) * self.STEP_MS, self.ns["SN_HELD_MS"] + 2 * self.ns["SN_PWR_LAG_MS"] + 100)
 
     def test_held_starts_anew_after_every_stop(self):
         self.assertFalse(any(self.held((40, 40), (10, 10), 350)))
