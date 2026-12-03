@@ -77,3 +77,18 @@ test('lab events on every tab, new entries below, Stopp answers, read stays read
   expect(await page.locator('.toast').count()).toBe(0) // replayed lab events do not toast again
   await expect(page.getByRole('tab', { name: /Gespräch/ }).locator('.tab-badge')).toHaveCount(0)
 })
+
+test('notes made elsewhere show without a reload', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto(lab.page(team))
+  await page.getByRole('tab', { name: /Notizen/ }).click()
+  // Another PC of the team adds a note.
+  await lab.teamCall(team, 'POST', '/notes', { text: 'Vom zweiten PC' })
+  await expect(page.locator('.note[data-author="team"]').filter({ hasText: 'Vom zweiten PC' })).toHaveCount(1)
+  // The agent makes one: in a conversation the scripted model remembers what it is told to.
+  await lab.teamCall(team, 'POST', '/message', { text: 'Merk dir: Die Wand links ist nah.' })
+  await expect(page.locator('.note[data-author="agent"]')).toHaveCount(1, { timeout: 20_000 })
+  await expect(page.getByRole('tab', { name: 'Notizen (2)' })).toBeVisible()
+  await page.locator('.side-pane').screenshot({ path: join(SHOTS, 'notes-live.png') })
+})
+

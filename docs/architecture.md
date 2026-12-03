@@ -289,7 +289,7 @@ with 404, which explains the wrong link, links to `/join` and lists the teams th
 | `POST programs/{id}/run`, `POST program-runs/{id}/continue` | run a team tool on a robot `{robot?, step?}`; let a single-step run take its next call (`programs.md`, "Running a team tool") |
 | `GET blocks` | Blockly block definitions and toolbox of the tool editor, built from the registry (`programs.md`, "Blocks") |
 | `POST message`, `POST conversation/new` | message to the own agent; start a new conversation |
-| `GET events` | SSE: `ping` (keep-alive with its interval), `log`, `robots`, `agent`, `totals`, `models`, `task` (active task changed), `tasks` (assigned, withdrawn, accepted or closed), `programs` (a team tool was saved or deleted; `id`), `program` (a step of a running team tool); `Last-Event-ID` or `?after=` catches up |
+| `GET events` | SSE: `ping` (keep-alive with its interval), `log`, `robots`, `agent`, `totals`, `models`, `task` (active task changed), `tasks` (assigned, withdrawn, accepted or closed), `programs` (a team tool was saved or deleted; `id`), `notes` (a note of the active task was added, changed or deleted, by the team on any PC or by its agent: the page reloads the notes), `program` (a step of a running team tool); `Last-Event-ID` or `?after=` catches up |
 | `GET/POST notes`, `PUT/DELETE notes/{id}` | notes |
 | `PUT name`, `PUT model` | rename the team, choose the model |
 | `POST join-code` | a short-lived join code for another PC of the team |
